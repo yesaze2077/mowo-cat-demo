@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>纯猫小程序 · 三套极简移动端 UI 视觉参考方案对比</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "SF Pro Display", "Helvetica Neue", sans-serif;
+      background: #ECEAE4;
+      color: #1A1A1A;
+      padding: 28px 24px 64px;
+    }
+
+    .page-head {
+      max-width: 1260px;
+      margin: 0 auto 28px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .page-head h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.3px; }
+    .page-head p { margin-top: 6px; font-size: 13.5px; color: #666; line-height: 1.5; }
+    .head-link {
+      padding: 8px 14px;
+      border-radius: 99px;
+      background: #1A1A1A;
+      color: #FFF;
+      font-size: 12.5px;
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    /* 方向容器 */
+    .direction-section {
+      max-width: 1260px;
+      margin: 0 auto 38px;
+      background: rgba(255, 255, 255, 0.75);
+      backdrop-filter: blur(12px);
+      border-radius: 26px;
+      padding: 24px 26px 30px;
+      border: 1px solid rgba(0,0,0,0.06);
+      box-shadow: 0 8px 30px rgba(0,0,0,0.04);
+    }
+
+    .dir-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 22px;
+      flex-wrap: wrap;
+    }
+    .dir-tag {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .dir-header h2 { font-size: 18px; font-weight: 800; }
+    .dir-header p { margin-top: 4px; font-size: 13px; color: #555; max-width: 720px; line-height: 1.5; }
+    .ref-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .ref-pill {
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: #F4F3EF;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #444;
+    }
+
+    /* 3 屏展示行 */
+    .screens-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+      justify-items: center;
+    }
+    @media (max-width: 1080px) {
+      .screens-row { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+    }
+
+    .screen-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    .screen-cap {
+      font-size: 12px;
+      font-weight: 700;
+      color: #555;
+    }
+
+    /* 通用极简手机外框 */
+    .phone {
+      width: 316px;
+      height: 650px;
+      border-radius: 40px;
+      border: 8px solid #18181A;
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 22px 50px rgba(0,0,0,0.16);
+      background: #FFF;
+    }
+
+    .sb {
+      height: 32px;
+      padding: 8px 18px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      z-index: 5;
+      flex-shrink: 0;
+    }
+    .capsule-mini {
+      height: 24px;
+      padding: 0 8px;
+      border-radius: 99px;
+      border: 1px solid rgba(0,0,0,0.12);
+      background: rgba(255,255,255,0.75);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10px;
+    }
+    .capsule-mini.dark {
+      border-color: rgba(255,255,255,0.28);
+      background: rgba(0,0,0,0.28);
+      color: #FFF;
+    }
+
+    /* ================= 方向一：纯白胶片 · 呼吸极简 ================= */
+    .d1-cam {
+      background: #0F0F10;
+      color: #FFF;
+    }
+    .d1-cam-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .d1-cam-grad {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(0,0,0,0.42) 0%, rgba(0,0,0,0) 24%, rgba(0,0,0,0) 60%, rgba(0,0,0,0.78) 100%);
+    }
+    .d1-cam-ui {
+      position: relative;
+      z-index: 4;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 6px 16px 18px;
+    }
+    .floating-ai-pill {
+      align-self: center;
+      margin-top: 10px;
+      padding: 7px 14px;
+      border-radius: 99px;
+      background: rgba(20, 20, 22, 0.62);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255,255,255,0.2);
+      color: #FFF;
+      font-size: 11.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.25);
+    }
+    .floating-ai-pill .dot {
+      width: 6px; height: 6px; border-radius: 50%; background: #5EEAD4;
+    }
+    .d1-shutter-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .cam-controls-min {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+    }
+    .album-thumb-min {
+      width: 40px; height: 40px; border-radius: 10px; overflow: hidden;
+      border: 2px solid rgba(255,255,255,0.85);
+    }
+    .album-thumb-min img { width: 100%; height: 100%; object-fit: cover; }
+    .shutter-ring-pure {
+      width: 68px; height: 68px; border-radius: 50%;
+      border: 3.5px solid #FFF;
+      padding: 4px;
+      display: grid; place-items: center;
+    }
+    .shutter-ring-pure span {
+      width: 100%; height: 100%; border-radius: 50%; background: #FFF;
+    }
+    .cam-flip-min {
+      justify-self: end;
+      width: 40px; height: 40px; border-radius: 50%;
+      background: rgba(255,255,255,0.18);
+      backdrop-filter: blur(8px);
+      display: grid; place-items: center; font-size: 16px; color: #FFF;
+    }
+    .tab-trans-dark {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      text-align: center;
+      font-size: 10px;
+      font-weight: 600;
+      color: rgba(255,255,255,0.65);
+      padding-top: 6px;
+    }
+    .tab-trans-dark .on { color: #FFF; font-weight: 800; }
+
+    /* 方向一：极简小红书流（纯白无边框） */
+    .d1-feed { background: #FFFFFF; }
+    .min-top-nav {
+      height: 40px;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .min-tabs { display: flex; gap: 16px; align-items: baseline; }
+    .min-tabs span { font-size: 14px; font-weight: 600; color: #A0A0A0; }
+    .min-tabs span.on { font-size: 16px; font-weight: 800; color: #111; position: relative; }
+    .min-tabs span.on::after {
+      content: ''; position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%);
+      width: 14px; height: 2.5px; border-radius: 99px; background: #111;
+    }
+    .d1-masonry {
+      flex: 1;
+      padding: 8px 8px 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      overflow: hidden;
+    }
+    .d1-post { display: flex; flex-direction: column; }
+    .d1-post-img {
+      width: 100%; border-radius: 10px; overflow: hidden; background: #F5F5F5; position: relative;
+    }
+    .d1-post-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .d1-post-img.tall { aspect-ratio: 3 / 3.9; }
+    .d1-post-img.sq { aspect-ratio: 1 / 1.05; }
+    .d1-post-title {
+      margin-top: 6px; font-size: 11.5px; font-weight: 600; line-height: 1.35; color: #1C1C1C;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .d1-post-meta {
+      margin-top: 5px; display: flex; justify-content: space-between; align-items: center;
+      font-size: 10px; color: #8C8C8C;
+    }
+    .min-tabbar-light {
+      height: 54px;
+      padding: 0 8px 8px;
+      border-top: 1px solid rgba(0,0,0,0.05);
+      background: #FFF;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      align-items: center;
+      text-align: center;
+      font-size: 10px;
+      font-weight: 600;
+      color: #9A9A9A;
+      flex-shrink: 0;
+    }
+    .min-tabbar-light .on { color: #111; font-weight: 800; }
+    .flat-plus-pill {
+      width: 34px; height: 24px; border-radius: 8px; background: #111; color: #FFF;
+      margin: 0 auto; display: grid; place-items: center; font-size: 16px; font-weight: 700;
+    }
+
+    /* 方向一：极简 iOS 照片墙相册 */
+    .d1-album { background: #FFF; }
+    .cat-strip-min {
+      display: flex; gap: 12px; padding: 6px 14px 10px; align-items: center;
+    }
+    .cat-av-min { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10px; color: #888; }
+    .cat-av-min.on { color: #111; font-weight: 700; }
+    .cat-av-min img, .cat-av-min .all-c {
+      width: 40px; height: 40px; border-radius: 50%; object-fit: cover;
+      border: 2px solid transparent; padding: 1.5px;
+    }
+    .cat-av-min.on img { border-color: #111; }
+    .cat-av-min .all-c { background: #F2F2F2; display: grid; place-items: center; font-weight: 700; color: #444; }
+    .ios-date-hdr {
+      padding: 8px 14px 6px;
+      display: flex; justify-content: space-between; align-items: baseline;
+      font-size: 13px; font-weight: 800; color: #111;
+    }
+    .ios-date-hdr small { font-size: 10.5px; font-weight: 600; color: #888; }
+    .ios-photo-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px;
+    }
+    .ios-photo-grid img {
+      width: 100%; aspect-ratio: 1 / 1; object-fit: cover; display: block;
+    }
+
+    /* ================= 方向二：暗拍 + 亮逛 · 潮玩实体收藏卡风 ================= */
+    .d2-preview { background: #0B0C0E; color: #FFF; }
+    .d2-preview-photo {
+      margin: 8px 12px 0;
+      border-radius: 22px;
+      overflow: hidden;
+      flex: 1;
+      position: relative;
+    }
+    .d2-preview-photo img { width: 100%; height: 100%; object-fit: cover; }
+    .d2-ai-tag {
+      position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+      padding: 6px 12px; border-radius: 99px;
+      background: rgba(15, 17, 21, 0.72); backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.22);
+      font-size: 11px; font-weight: 700; white-space: nowrap;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .d2-ai-tag em {
+      font-style: normal; background: #22C55E; color: #052E16; padding: 1px 6px; border-radius: 99px; font-size: 10px;
+    }
+    .d2-bottom-actions {
+      padding: 12px 14px 20px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .d2-caption-row {
+      display: flex; align-items: center; gap: 8px;
+      background: rgba(255,255,255,0.1); border-radius: 99px; padding: 6px 12px;
+      font-size: 11.5px; color: rgba(255,255,255,0.72);
+    }
+    .d2-caption-row img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; }
+    .d2-btn-pair { display: grid; grid-template-columns: 1fr 1.35fr; gap: 8px; }
+    .d2-btn-ghost {
+      height: 40px; border-radius: 99px; background: rgba(255,255,255,0.14);
+      color: #FFF; font-size: 12.5px; font-weight: 700; display: grid; place-items: center;
+    }
+    .d2-btn-solid {
+      height: 40px; border-radius: 99px; background: #FFF;
+      color: #0B0C0E; font-size: 12.5px; font-weight: 800; display: grid; place-items: center;
+    }
+
+    /* 方向二：实体光泽收藏卡图鉴 */
+    .d2-dex { background: #111316; color: #FFF; }
+    .holo-grid {
+      flex: 1; padding: 10px 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 11px; overflow: hidden;
+    }
+    .holo-card {
+      border-radius: 16px;
+      padding: 7px;
+      background: linear-gradient(145deg, #252A30 0%, #171A1E 100%);
+      border: 1px solid rgba(255,255,255,0.14);
+      box-shadow: 0 10px 22px rgba(0,0,0,0.45);
+      display: flex; flex-direction: column; gap: 7px;
+    }
+    .holo-card.gold {
+      background: linear-gradient(145deg, #332B1E 0%, #1C1812 100%);
+      border-color: rgba(245, 198, 108, 0.45);
+    }
+    .holo-img { aspect-ratio: 1 / 1.05; border-radius: 11px; overflow: hidden; position: relative; }
+    .holo-img img { width: 100%; height: 100%; object-fit: cover; }
+    .holo-no {
+      position: absolute; top: 6px; left: 6px;
+      padding: 2px 6px; border-radius: 6px;
+      background: rgba(0,0,0,0.58); backdrop-filter: blur(6px);
+      font-family: ui-monospace, monospace; font-size: 9px; font-weight: 700; color: #F5E6C8;
+    }
+    .holo-meta { padding: 0 3px 2px; display: flex; justify-content: space-between; align-items: baseline; }
+    .holo-meta strong { font-size: 13px; color: #FFF; }
+    .holo-meta span { font-size: 9.5px; color: rgba(255,255,255,0.55); }
+
+    /* 方向二：极简3空间底栏 */
+    .tab3-dark {
+      height: 56px; padding: 0 24px 8px;
+      display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+      border-top: 1px solid rgba(255,255,255,0.08);
+      font-size: 11px; font-weight: 700; color: rgba(255,255,255,0.52);
+    }
+    .tab3-dark .on { color: #FFF; }
+    .tab3-orb {
+      width: 36px; height: 36px; border-radius: 50%; background: #FFF; color: #111;
+      display: grid; place-items: center; font-size: 16px; font-weight: 900;
+    }
+
+    /* ================= 方向三：奶油治愈 · 轻手账极简 ================= */
+    .d3-bg { background: #FAF7F0; color: #2B2621; }
+    .d3-card-polaroid {
+      background: #FFF;
+      border-radius: 18px;
+      padding: 8px 8px 12px;
+      box-shadow: 0 6px 18px rgba(74, 58, 40, 0.07);
+      border: 1px solid rgba(120, 96, 70, 0.08);
+    }
+    .d3-card-polaroid img {
+      width: 100%; aspect-ratio: 1 / 1; border-radius: 12px; object-fit: cover; margin-bottom: 8px;
+    }
+    .d3-p-name { font-size: 13px; font-weight: 800; color: #2B2621; display: flex; justify-content: space-between; align-items: center; }
+    .d3-p-sub { font-size: 10px; color: #9A8D7F; margin-top: 2px; }
+
+    .d3-breed-grid {
+      flex: 1; padding: 10px 14px;
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; align-content: start;
+    }
+    .d3-b-item { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+    .d3-b-circle {
+      width: 68px; height: 68px; border-radius: 50%; overflow: hidden;
+      background: #EFE9DD; display: grid; place-items: center; position: relative;
+      box-shadow: 0 4px 10px rgba(74, 58, 40, 0.08);
+    }
+    .d3-b-circle img { width: 100%; height: 100%; object-fit: cover; }
+    .d3-b-circle.locked { box-shadow: none; color: #C7BFB2; }
+    .d3-b-name { font-size: 10.5px; font-weight: 700; color: #4A4239; }
+    .d3-b-name.locked { color: #B2A99D; font-weight: 500; }
+
+    .tab3-cream {
+      height: 56px; padding: 0 24px 8px;
+      background: rgba(250, 247, 240, 0.96);
+      border-top: 1px solid rgba(120, 96, 70, 0.08);
+      display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+      font-size: 11px; font-weight: 700; color: #A69A8C;
+      flex-shrink: 0;
+    }
+    .tab3-cream .on { color: #1F5A45; }
+    .tab3-cream-orb {
+      width: 38px; height: 38px; border-radius: 14px; background: #1F5A45; color: #FFF;
+      display: grid; place-items: center; font-size: 17px;
+      box-shadow: 0 4px 12px rgba(31, 90, 69, 0.25);
+    }
+  </style>
+</head>
+<body>
+  <header class="page-head">
+    <div>
+      <h1>纯猫小程序 · 三套极简移动端 UI 视觉参考方案</h1>
+      <p>彻底摆脱“白卡片管理后台”束缚：以下三套方案均采用<strong>全屏沉浸拍猫、拍后无感 AI 识别胶囊、满屏照片优先</strong>的真实移动端交互，便于你直观决策风格与导航。</p>
+    </div>
+    <a class="head-link" href="./index.html">查看上一版可交互原型</a>
+  </header>
+
+  <!-- ==================== 方向一 ==================== -->
+  <section class="direction-section">
+    <div class="dir-header">
+      <div>
+        <span class="dir-tag" style="background:#111;color:#FFF;">方向一（强烈推荐 · 最耐看）</span>
+        <h2>纯白胶片 · 呼吸极简风（配 4+1 平齐底栏）</h2>
+        <p><strong>气质：</strong>“暗拍 + 极白亮逛”。首屏打开即 100% 全屏相机取景，没有任何多余卡片；切到「猫记」与「相册」则彻底退让成纯白画布，把 85% 面积还给猫咪照片本身，永不过时、零审美疲劳。</p>
+      </div>
+      <div class="ref-pills">
+        <span class="ref-pill">参考：Instagram 相机</span>
+        <span class="ref-pill">参考：小红书极简瀑布流</span>
+        <span class="ref-pill">参考：iOS 原生相册</span>
+      </div>
+    </div>
+
+    <div class="screens-row">
+      <!-- 屏 1：全屏相机 -->
+      <div class="screen-col">
+        <div class="phone d1-cam">
+          <img class="d1-cam-bg" src="./assets/cat-orange.jpg" alt="全屏拍猫" />
+          <div class="d1-cam-grad"></div>
+          <div class="sb" style="color:#FFF;"><span>11:38</span><span>5G 100%</span></div>
+          <div class="d1-cam-ui">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-size:13px;font-weight:700;opacity:0.9;">拍猫</span>
+              <span class="capsule-mini dark">••• | ◎</span>
+            </div>
+            <div class="floating-ai-pill">
+              <span class="dot"></span>
+              <span>已自动识别：中华田园橘猫</span>
+            </div>
+            <div class="d1-shutter-bar">
+              <div class="cam-controls-min">
+                <div class="album-thumb-min"><img src="./assets/cat-ragdoll.jpg" alt="相册" /></div>
+                <div class="shutter-ring-pure"><span></span></div>
+                <div class="cam-flip-min">↻</div>
+              </div>
+              <div class="tab-trans-dark">
+                <span>猫记</span><span>相册</span><span class="on">拍猫</span><span>图鉴</span><span>我的</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <span class="screen-cap">1. 首屏全屏取景（零卡片、零干扰）</span>
+      </div>
+
+      <!-- 屏 2：纯白极简小红书流 -->
+      <div class="screen-col">
+        <div class="phone d1-feed">
+          <div class="sb"><span>11:38</span><span>5G 100%</span></div>
+          <div class="min-top-nav">
+            <div class="min-tabs"><span class="on">发现</span><span>关注</span></div>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span style="font-size:15px;">🔍</span>
+              <span class="capsule-mini">••• | ◎</span>
+            </div>
+          </div>
+          <div class="d1-masonry">
+            <div class="d1-post">
+              <div class="d1-post-img tall"><img src="./assets/cat-orange.jpg" alt="猫" /></div>
+              <div class="d1-post-title">下午四点的窗台黄金光，准时烤面包</div>
+              <div class="d1-post-meta"><span>椰子冻</span><span>♡ 128</span></div>
+            </div>
+            <div class="d1-post">
+              <div class="d1-post-img sq"><img src="./assets/cat-ragdoll.jpg" alt="猫" /></div>
+              <div class="d1-post-title">刚梳完毛的蓝双小仙女像一幅油画</div>
+              <div class="d1-post-meta"><span>小周</span><span>♥ 215</span></div>
+            </div>
+            <div class="d1-post">
+              <div class="d1-post-img sq"><img src="./assets/cat-calico.jpg" alt="猫" /></div>
+              <div class="d1-post-title">梧桐树下偶遇的幸运三花妹妹</div>
+              <div class="d1-post-meta"><span>椰子冻</span><span>♡ 164</span></div>
+            </div>
+            <div class="d1-post">
+              <div class="d1-post-img tall"><img src="./assets/cat-british.jpg" alt="猫" /></div>
+              <div class="d1-post-title">降温第一天把自己封印进毛毯里</div>
+              <div class="d1-post-meta"><span>小满</span><span>♡ 309</span></div>
+            </div>
+          </div>
+          <div class="min-tabbar-light">
+            <span class="on">猫记</span><span>相册</span><span class="flat-plus-pill">+</span><span>图鉴</span><span>我的</span>
+          </div>
+        </div>
+        <span class="screen-cap">2. 猫记：无边框纯白小红书流</span>
+      </div>
+
+      <!-- 屏 3：iOS 照片级纯净时间轴 -->
+      <div class="screen-col">
+        <div class="phone d1-album">
+          <div class="sb"><span>11:38</span><span>5G 100%</span></div>
+          <div class="min-top-nav">
+            <span style="font-size:16px;font-weight:800;">相册</span>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span style="font-size:12px;font-weight:700;color:#666;">共享 2人</span>
+              <span class="capsule-mini">••• | ◎</span>
+            </div>
+          </div>
+          <div class="cat-strip-min">
+            <div class="cat-av-min"><span class="all-c">全</span><span>全部</span></div>
+            <div class="cat-av-min on"><img src="./assets/cat-orange.jpg" alt="阿橘" /><span>阿橘</span></div>
+            <div class="cat-av-min"><img src="./assets/cat-ragdoll.jpg" alt="年糕" /><span>年糕</span></div>
+            <div class="cat-av-min"><img src="./assets/cat-calico.jpg" alt="三花" /><span>三花</span></div>
+          </div>
+          <div style="flex:1;overflow:hidden;">
+            <div class="ios-date-hdr"><span>2026年12月</span><small>阿橘 · 2岁3个月</small></div>
+            <div class="ios-photo-grid">
+              <img src="./assets/cat-orange.jpg" alt="p" />
+              <img src="./assets/cat-tuxedo.jpg" alt="p" />
+              <img src="./assets/cat-lihua.jpg" alt="p" />
+              <img src="./assets/cat-ragdoll.jpg" alt="p" />
+              <img src="./assets/cat-calico.jpg" alt="p" />
+              <img src="./assets/cat-british.jpg" alt="p" />
+            </div>
+            <div class="ios-date-hdr" style="margin-top:8px;"><span>2026年11月</span><small>相伴第 720 天</small></div>
+            <div class="ios-photo-grid">
+              <img src="./assets/cat-lihua.jpg" alt="p" />
+              <img src="./assets/cat-orange.jpg" alt="p" />
+              <img src="./assets/cat-tuxedo.jpg" alt="p" />
+            </div>
+          </div>
+          <div class="min-tabbar-light">
+            <span>猫记</span><span class="on">相册</span><span class="flat-plus-pill">+</span><span>图鉴</span><span>我的</span>
+          </div>
+        </div>
+        <span class="screen-cap">3. 相册：iOS 级 3 列纯净照片墙</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 方向二 ==================== -->
+  <section class="direction-section">
+    <div class="dir-header">
+      <div>
+        <span class="dir-tag" style="background:#27272A;color:#FDE68A;">方向二（质感最酷 · 强调集卡爽感）</span>
+        <h2>暗夜取景 × 潮玩实体收藏卡风（配极致 3 空间底栏）</h2>
+        <p><strong>气质：</strong>用极致的深邃黑突出猫照与光泽收藏卡，拍后一屏直接完成“无感 AI 点亮图鉴 + 存相册/发猫记”，不跳任何表单页；底部压缩到极致 3 入口（逛猫记 · 拍猫 · 我的猫）。</p>
+      </div>
+      <div class="ref-pills">
+        <span class="ref-pill">参考：Halide / Locket 相机</span>
+        <span class="ref-pill">参考：Pokémon TCG Pocket 藏品卡</span>
+        <span class="ref-pill">参考：Snapchat 3 空间架构</span>
+      </div>
+    </div>
+
+    <div class="screens-row">
+      <!-- 屏 1：拍后一屏完成预览态 -->
+      <div class="screen-col">
+        <div class="phone d2-preview">
+          <div class="sb" style="color:#FFF;"><span>11:38</span><span>5G 100%</span></div>
+          <div class="min-top-nav" style="color:#FFF;">
+            <span style="font-size:18px;">✕</span>
+            <span class="capsule-mini dark">••• | ◎</span>
+          </div>
+          <div class="d2-preview-photo">
+            <img src="./assets/cat-calico.jpg" alt="拍后预览" />
+            <div class="d2-ai-tag">
+              <span>✨ 三花猫</span>
+              <em>点亮图鉴 ›</em>
+            </div>
+          </div>
+          <div class="d2-bottom-actions">
+            <div class="d2-caption-row">
+              <img src="./assets/cat-orange.jpg" alt="选猫" />
+              <span>写一句给「阿橘」或这只偶遇小猫...</span>
+            </div>
+            <div class="d2-btn-pair">
+              <div class="d2-btn-ghost">仅存相册</div>
+              <div class="d2-btn-solid">发猫记并入册</div>
+            </div>
+          </div>
+        </div>
+        <span class="screen-cap">1. 拍后一屏闭环（AI 胶囊 + 存/发二选一）</span>
+      </div>
+
+      <!-- 屏 2：暗黑高质感实体藏品猫卡 -->
+      <div class="screen-col">
+        <div class="phone d2-dex">
+          <div class="sb" style="color:#FFF;"><span>11:38</span><span>5G 100%</span></div>
+          <div class="min-top-nav" style="color:#FFF;">
+            <div class="min-tabs"><span class="on" style="color:#FFF;">猫卡</span><span>品种</span><span>相册</span></div>
+            <span style="font-size:11px;color:#F5C66C;font-weight:700;">6 / 30</span>
+          </div>
+          <div class="holo-grid">
+            <div class="holo-card gold">
+              <div class="holo-img">
+                <img src="./assets/cat-orange.jpg" alt="阿橘" />
+                <span class="holo-no">#0001</span>
+              </div>
+              <div class="holo-meta"><strong>阿橘</strong><span>橘猫</span></div>
+            </div>
+            <div class="holo-card">
+              <div class="holo-img">
+                <img src="./assets/cat-ragdoll.jpg" alt="年糕" />
+                <span class="holo-no">#0002</span>
+              </div>
+              <div class="holo-meta"><strong>年糕</strong><span>布偶</span></div>
+            </div>
+            <div class="holo-card">
+              <div class="holo-img">
+                <img src="./assets/cat-calico.jpg" alt="三花" />
+                <span class="holo-no">#0003</span>
+              </div>
+              <div class="holo-meta"><strong>三花妹妹</strong><span>三花</span></div>
+            </div>
+            <div class="holo-card">
+              <div class="holo-img">
+                <img src="./assets/cat-british.jpg" alt="圆圆" />
+                <span class="holo-no">#0005</span>
+              </div>
+              <div class="holo-meta"><strong>圆圆</strong><span>银渐层</span></div>
+            </div>
+          </div>
+          <div class="tab3-dark">
+            <span>猫记</span>
+            <span class="tab3-orb">◉</span>
+            <span class="on" style="text-align:right;">我的猫</span>
+          </div>
+        </div>
+        <span class="screen-cap">2. 藏品级暗夜猫卡（卡面仅留图+名+编号）</span>
+      </div>
+
+      <!-- 屏 3：暗黑极致 3 空间说明预览（切回猫记亮/暗对比） -->
+      <div class="screen-col">
+        <div class="phone d2-dex" style="background:#FFF;color:#111;">
+          <div class="sb"><span>11:38</span><span>5G 100%</span></div>
+          <div class="min-top-nav">
+            <div class="min-tabs"><span class="on">发现</span><span>关注</span></div>
+            <span class="capsule-mini">••• | ◎</span>
+          </div>
+          <div class="d1-masonry">
+            <div class="d1-post">
+              <div class="d1-post-img tall"><img src="./assets/cat-lihua.jpg" alt="猫" /></div>
+              <div class="d1-post-title">阳台巡逻队长今日执勤照</div>
+              <div class="d1-post-meta"><span>阿哲</span><span>♡ 94</span></div>
+            </div>
+            <div class="d1-post">
+              <div class="d1-post-img sq"><img src="./assets/cat-tuxedo.jpg" alt="猫" /></div>
+              <div class="d1-post-title">白手套奶牛猫晨间拉伸</div>
+              <div class="d1-post-meta"><span>阿哲</span><span>♡ 118</span></div>
+            </div>
+            <div class="d1-post">
+              <div class="d1-post-img sq"><img src="./assets/cat-orange.jpg" alt="猫" /></div>
+              <div class="d1-post-title">四点钟的窗台焦糖大橘</div>
+              <div class="d1-post-meta"><span>椰子冻</span><span>♥ 128</span></div>
+            </div>
+            <div class="d1-post">
+              <div class="d1-post-img tall"><img src="./assets/cat-ragdoll.jpg" alt="猫" /></div>
+              <div class="d1-post-title">满8个月的蓝双小仙女</div>
+              <div class="d1-post-meta"><span>小周</span><span>♥ 215</span></div>
+            </div>
+          </div>
+          <div class="tab3-dark" style="background:#FFF;border-top-color:rgba(0,0,0,0.06);color:#999;">
+            <span class="on" style="color:#111;">猫记</span>
+            <span class="tab3-orb" style="background:#111;color:#FFF;">◉</span>
+            <span style="text-align:right;">我的猫</span>
+          </div>
+        </div>
+        <span class="screen-cap">3. 极致 3 空间底栏（猫记 · 拍猫 · 我的猫）</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 方向三 ==================== -->
+  <section class="direction-section">
+    <div class="dir-header">
+      <div>
+        <span class="dir-tag" style="background:#E6F0EC;color:#1F5A45;">方向三（最具温度 · 治愈感最强）</span>
+        <h2>奶油拍立得 · 轻手账治愈风（去控件化极简）</h2>
+        <p><strong>气质：</strong>保留你之前喜欢的暖米白 + 森林绿温柔基因，但彻底砍掉一切统计横幅和多层筛选条！猫卡做成留白感十足的实体拍立得，品种图鉴做成干净圆润的徽章墙，温暖又克制。</p>
+      </div>
+      <div class="ref-pills">
+        <span class="ref-pill">参考：一闪 / 黄油相机极简版</span>
+        <span class="ref-pill">参考：日系拍立得画册</span>
+        <span class="ref-pill">参考：Apple Fitness 徽章墙</span>
+      </div>
+    </div>
+
+    <div class="screens-row">
+      <!-- 屏 1：奶油拍立得猫卡墙 -->
+      <div class="screen-col">
+        <div class="phone d3-bg">
+          <div class="sb"><span>11:38</span><span>5G 100%</span></div>
+          <div class="min-top-nav">
+            <div class="min-tabs">
+              <span class="on" style="color:#1F5A45;">猫卡</span>
+              <span>品种</span>
+              <span>相册</span>
+            </div>
+            <span class="capsule-mini">••• | ◎</span>
+          </div>
+          <div style="flex:1;padding:10px 12px;display:grid;grid-template-columns:1fr 1fr;gap:12px;align-content:start;overflow:hidden;">
+            <div class="d3-card-polaroid">
+              <img src="./assets/cat-orange.jpg" alt="阿橘" />
+              <div class="d3-p-name"><span>阿橘</span><span style="font-size:9.5px;color:#1F5A45;">001</span></div>
+              <div class="d3-p-sub">中华田园橘猫</div>
+            </div>
+            <div class="d3-card-polaroid">
+              <img src="./assets/cat-ragdoll.jpg" alt="年糕" />
+              <div class="d3-p-name"><span>年糕</span><span style="font-size:9.5px;color:#1F5A45;">002</span></div>
+              <div class="d3-p-sub">布偶猫</div>
+            </div>
+            <div class="d3-card-polaroid">
+              <img src="./assets/cat-calico.jpg" alt="三花" />
+              <div class="d3-p-name"><span>三花妹妹</span><span style="font-size:9.5px;color:#C25E12;">003</span></div>
+              <div class="d3-p-sub">偶遇 · 三花猫</div>
+            </div>
+            <div class="d3-card-polaroid">
+              <img src="./assets/cat-british.jpg" alt="圆圆" />
+              <div class="d3-p-name"><span>圆圆</span><span style="font-size:9.5px;color:#6D5BD0;">005</span></div>
+              <div class="d3-p-sub">好友 · 银渐层</div>
+            </div>
+          </div>
+          <div class="tab3-cream">
+            <span>猫记</span>
+            <span class="tab3-cream-orb">◉</span>
+            <span class="on" style="text-align:right;">我的猫</span>
+          </div>
+        </div>
+        <span class="screen-cap">1. 拍立得风猫卡墙（零冗余小字与横幅）</span>
+      </div>
+
+      <!-- 屏 2：纯净圆徽章 30 种品种墙 -->
+      <div class="screen-col">
+        <div class="phone d3-bg">
+          <div class="sb"><span>11:38</span><span>5G 100%</span></div>
+          <div class="min-top-nav">
+            <div class="min-tabs">
+              <span>猫卡</span>
+              <span class="on" style="color:#1F5A45;">品种</span>
+              <span>相册</span>
+            </div>
+            <span style="font-size:11.5px;font-weight:800;color:#1F5A45;">6 / 30</span>
+          </div>
+          <div class="d3-breed-grid">
+            <div class="d3-b-item"><div class="d3-b-circle"><img src="./assets/cat-orange.jpg" alt="b" /></div><span class="d3-b-name">橘猫</span></div>
+            <div class="d3-b-item"><div class="d3-b-circle"><img src="./assets/cat-ragdoll.jpg" alt="b" /></div><span class="d3-b-name">布偶猫</span></div>
+            <div class="d3-b-item"><div class="d3-b-circle"><img src="./assets/cat-calico.jpg" alt="b" /></div><span class="d3-b-name">三花猫</span></div>
+            <div class="d3-b-item"><div class="d3-b-circle"><img src="./assets/cat-tuxedo.jpg" alt="b" /></div><span class="d3-b-name">奶牛猫</span></div>
+            <div class="d3-b-item"><div class="d3-b-circle"><img src="./assets/cat-british.jpg" alt="b" /></div><span class="d3-b-name">银渐层</span></div>
+            <div class="d3-b-item"><div class="d3-b-circle"><img src="./assets/cat-lihua.jpg" alt="b" /></div><span class="d3-b-name">狸花猫</span></div>
+            <div class="d3-b-item"><div class="d3-b-circle locked">🐱</div><span class="d3-b-name locked">玄猫</span></div>
+            <div class="d3-b-item"><div class="d3-b-circle locked">🐱</div><span class="d3-b-name locked">狮子猫</span></div>
+            <div class="d3-b-item"><div class="d3-b-circle locked">🐱</div><span class="d3-b-name locked">英短蓝猫</span></div>
+            <div class="d3-b-item"><div class="d3-b-circle locked">🐱</div><span class="d3-b-name locked">美短起司</span></div>
+            <div class="d3-b-item"><div class="d3-b-circle locked">🐱</div><span class="d3-b-name locked">缅因猫</span></div>
+            <div class="d3-b-item"><div class="d3-b-circle locked">🐱</div><span class="d3-b-name locked">德文卷毛</span></div>
+          </div>
+          <div class="tab3-cream">
+            <span>猫记</span>
+            <span class="tab3-cream-orb">◉</span>
+            <span class="on" style="text-align:right;">我的猫</span>
+          </div>
+        </div>
+        <span class="screen-cap">2. 纯净品种图鉴墙（无两排筛选栏压迫）</span>
+      </div>
+
+      <!-- 屏 3：一屏原地弹出的轻猫卡收集 -->
+      <div class="screen-col">
+        <div class="phone d1-cam" style="background:#1F1D1A;">
+          <img class="d1-cam-bg" src="./assets/cat-british.jpg" alt="背景" style="filter:blur(10px) brightness(0.65);transform:scale(1.08);" />
+          <div class="sb" style="color:#FFF;"><span>11:38</span><span>5G 100%</span></div>
+          <div style="position:relative;z-index:4;flex:1;padding:18px 22px 24px;display:flex;flex-direction:column;justify-content:center;align-items:center;">
+            <div style="font-size:11px;font-weight:700;color:#FDE68A;letter-spacing:1.2px;margin-bottom:10px;">✨ 识别成功 · 原地生成猫卡</div>
+            <div class="d3-card-polaroid" style="width:100%;padding:12px 12px 16px;box-shadow:0 24px 48px rgba(0,0,0,0.45);">
+              <img src="./assets/cat-british.jpg" alt="银渐层" />
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                <strong style="font-size:17px;color:#1F2320;">圆圆</strong>
+                <span style="font-size:11px;font-weight:700;color:#1F5A45;background:#E6F0EC;padding:3px 9px;border-radius:99px;">英短银渐层</span>
+              </div>
+              <div style="font-size:11px;color:#8C8277;">编号 #0007 · 89% 银渐层 + 11% 毛毯守卫者</div>
+            </div>
+            <div style="width:100%;margin-top:16px;display:grid;grid-template-columns:1fr 1.4fr;gap:10px;">
+              <div style="height:42px;border-radius:99px;background:rgba(255,255,255,0.18);color:#FFF;font-size:12.5px;font-weight:700;display:grid;place-items:center;">改名字/品种</div>
+              <div style="height:42px;border-radius:99px;background:#1F5A45;color:#FFF;font-size:13px;font-weight:800;display:grid;place-items:center;">收下猫卡并入册</div>
+            </div>
+          </div>
+        </div>
+        <span class="screen-cap">3. 轻浮层原地收卡（告别长表单页面）</span>
+      </div>
+    </div>
+  </section>
+</body>
+</html>

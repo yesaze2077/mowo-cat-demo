@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>MOWO · 纯猫全生命周期体验 Demo</title>
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <header class="proto-topbar">
+    <div class="proto-brand">
+      <div class="proto-logo">猫</div>
+      <div class="proto-title">
+        <h1>MOWO · 纯猫 MVP 施工蓝图（5 栏居中拍猫 · 真机自适应版）</h1>
+        <p>故事线 · 时光机 · [拍猫（居中首屏）] · 图鉴 · 我的 —— 手机浏览器打开自动 100% 满屏沉浸体验</p>
+      </div>
+    </div>
+    <div class="proto-controls">
+      <div class="mode-switch">
+        <button class="mode-btn active" id="btnModeInteractive" type="button">交互体验</button>
+        <button class="mode-btn" id="btnModeBoard" type="button">UI 总画板 (8屏)</button>
+      </div>
+      <button class="ctrl-pill dark" id="btnSimulateGift" type="button">🎁 模拟群友发来猫卡</button>
+      <button class="ctrl-pill" id="btnResetDemo" type="button">重置数据</button>
+    </div>
+  </header>
+
+  <main id="interactiveStage" class="stage-interactive">
+    <section class="phone-shell" aria-label="纯猫 MVP 5栏居中拍猫移动端原型">
+      <div id="appRoot" style="display:flex;flex-direction:column;height:100%;position:relative;"></div>
+    </section>
+
+    <aside class="guide-panel">
+      <div class="guide-card">
+        <h3>📱 5 栏对称架构（居中拍猫 · 零社区风控）</h3>
+        <ul class="guide-list">
+          <li><strong>故事线：</strong>极简 1px 时间轴（多图分镜/短视频/手记）↔ 3 列网格 + 家庭共创。</li>
+          <li><strong>时光机（独立升级）：</strong>周年/节日/初冬回忆胶片大卡 + 全屏回忆回放 + 一键出<strong>今昔对比长图</strong> + 高光/疫苗快查。</li>
+          <li><strong>◉ 拍猫（正中首屏）：</strong>全屏暗拍、支持真机调用相机与多图选图 → 一屏完结铸卡或入册。</li>
+          <li><strong>图鉴：</strong>实体拍立得猫卡 + <strong>终身猫籍护照（上门喂猫交接）</strong> + 30 种纯猫圆徽章。</li>
+          <li><strong>我的：</strong>纯净资产、快捷护照直达、群友换卡记录与云空间导出。</li>
+        </ul>
+      </div>
+
+      <div class="guide-card">
+        <h3>🧭 快捷跳转</h3>
+        <div class="quick-jump-grid">
+          <button class="jump-btn" data-jump="camera" type="button">◉ 首屏：居中拍猫</button>
+          <button class="jump-btn" data-jump="album" type="button">🎞️ 故事线相册</button>
+          <button class="jump-btn" data-jump="timemachine" type="button">⏳ 独立时光机</button>
+          <button class="jump-btn" data-jump="dex-cards" type="button">🃏 图鉴：我的猫卡</button>
+          <button class="jump-btn" data-jump="passport" type="button">🛂 阿橘的猫籍护照</button>
+          <button class="jump-btn" data-jump="profile" type="button">👤 我的：资产中心</button>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <section id="boardStage" class="stage-board" style="display:none;"></section>
+  <input id="realFileInput" class="hidden-input" type="file" accept="image/*" multiple />
+  <input id="realCameraInput" class="hidden-input" type="file" accept="image/*" capture="environment" />
+
+  <script src="./js/data.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
