@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>MOWO · 纯猫全生命周期体验 Demo</title>
+  <title>MOWO · 纯猫记录与图鉴 Demo</title>
   <link rel="stylesheet" href="./css/styles.css" />
 </head>
 <body>
@@ -13,8 +13,8 @@
     <div class="proto-brand">
       <div class="proto-logo">猫</div>
       <div class="proto-title">
-        <h1>MOWO · 纯猫 MVP 施工蓝图（5 栏居中拍猫 · 真机自适应版）</h1>
-        <p>故事线 · 时光机 · [拍猫（居中首屏）] · 图鉴 · 我的 —— 手机浏览器打开自动 100% 满屏沉浸体验</p>
+        <h1>MOWO · 以「记录」为源头的纯猫小红书 MVP（手机自适应版）</h1>
+        <p>5 个 2 字菜单：猫记 · 相册 · [拍猫] · 图鉴 · 我的 —— 一步只做一件事：拍猫 → 写笔记发布 → 自动衍生故事线/时光机/护照/猫卡</p>
       </div>
     </div>
     <div class="proto-controls">
@@ -28,31 +28,29 @@
   </header>
 
   <main id="interactiveStage" class="stage-interactive">
-    <section class="phone-shell" aria-label="纯猫 MVP 5栏居中拍猫移动端原型">
+    <section class="phone-shell" aria-label="纯猫 MVP 5栏2字居中拍猫原型">
       <div id="appRoot" style="display:flex;flex-direction:column;height:100%;position:relative;"></div>
     </section>
 
     <aside class="guide-panel">
       <div class="guide-card">
-        <h3>📱 5 栏对称架构（居中拍猫 · 零社区风控）</h3>
+        <h3>🎯 一步一件事：记录驱动全链路</h3>
         <ul class="guide-list">
-          <li><strong>故事线：</strong>极简 1px 时间轴（多图分镜/短视频/手记）↔ 3 列网格 + 家庭共创。</li>
-          <li><strong>时光机（独立升级）：</strong>周年/节日/初冬回忆胶片大卡 + 全屏回忆回放 + 一键出<strong>今昔对比长图</strong> + 高光/疫苗快查。</li>
-          <li><strong>◉ 拍猫（正中首屏）：</strong>全屏暗拍、支持真机调用相机与多图选图 → 一屏完结铸卡或入册。</li>
-          <li><strong>图鉴：</strong>实体拍立得猫卡 + <strong>终身猫籍护照（上门喂猫交接）</strong> + 30 种纯猫圆徽章。</li>
-          <li><strong>我的：</strong>纯净资产、快捷护照直达、群友换卡记录与云空间导出。</li>
+          <li><strong>Step 1 · 拍猫（只管拍/选图）：</strong>居中默认首屏，全屏取景或选 1–4 张图，零表单干扰。</li>
+          <li><strong>Step 2 · 编辑发布（小红书式纯白页）：</strong>写标题正文 → 选关联哪只猫（或一键 AI 建新猫卡）→ 选日常/就医/里程碑 → 选公开或私密 → 发布。</li>
+          <li><strong>Step 3 · 自动衍生 4 大资产：</strong>公开入<strong>「猫记」</strong>、按猫自动归纳成<strong>「相册故事线」</strong>、高光自动进<strong>「时光机」</strong>、就医单据自动入<strong>「猫咪护照」</strong>。</li>
         </ul>
       </div>
 
       <div class="guide-card">
-        <h3>🧭 快捷跳转</h3>
+        <h3>🧭 5 个 2 字菜单快捷体验</h3>
         <div class="quick-jump-grid">
-          <button class="jump-btn" data-jump="camera" type="button">◉ 首屏：居中拍猫</button>
-          <button class="jump-btn" data-jump="album" type="button">🎞️ 故事线相册</button>
-          <button class="jump-btn" data-jump="timemachine" type="button">⏳ 独立时光机</button>
-          <button class="jump-btn" data-jump="dex-cards" type="button">🃏 图鉴：我的猫卡</button>
+          <button class="jump-btn" data-jump="feed" type="button">📖 猫记（小红书流）</button>
+          <button class="jump-btn" data-jump="album" type="button">🎞️ 相册（故事线+时光机）</button>
+          <button class="jump-btn" data-jump="camera" type="button">◉ 拍猫（居中首屏）</button>
+          <button class="jump-btn" data-jump="dex-cards" type="button">🃏 图鉴（猫卡+护照）</button>
           <button class="jump-btn" data-jump="passport" type="button">🛂 阿橘的猫籍护照</button>
-          <button class="jump-btn" data-jump="profile" type="button">👤 我的：资产中心</button>
+          <button class="jump-btn" data-jump="profile" type="button">👤 我的（主页+测试）</button>
         </div>
       </div>
     </aside>
