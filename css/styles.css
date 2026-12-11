@@ -746,7 +746,8 @@ img { display: block; max-width: 100%; }
   flex: 1; display: flex; align-items: center;
   background: var(--bg-pill); border-radius: 99px; padding: 7px 13px; gap: 6px;
 }
-.c-input-form input { border: none; background: transparent; outline: none; font-size: 12.5px; width: 100%; }
+.c-input-form input { border: none; background: transparent; outline: none; font-size: 12.5px; width: 100%; min-width: 0; }
+.c-input-form button { white-space: nowrap; flex-shrink: 0; }
 .pf-act { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 700; color: var(--ink-2); }
 .pf-act.liked { color: var(--red); }
 .pf-act.collected { color: #D97706; }
