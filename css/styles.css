@@ -2201,6 +2201,169 @@ img { display: block; max-width: 100%; }
   height: 16px;
 }
 
+/* ===== 个人中心：以「人」为主体 + 顶部内嵌「我的猫咪（N只）」区域 ===== */
+.profile-person-card {
+  padding: 10px 18px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.pp-user-bio {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.my-cats-box {
+  margin-top: 16px;
+  background: var(--bg-subtle);
+  border-radius: 16px;
+  padding: 11px 12px 12px;
+}
+
+.mcb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 9px;
+}
+
+.mcb-head strong {
+  font-size: 12px;
+  font-weight: 800;
+  color: #111;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.mcb-count-pill {
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: #111;
+  color: #FFF;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.mcb-head span {
+  font-size: 11px;
+  color: var(--ink-3);
+  font-weight: 600;
+}
+
+.mcb-scroll {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+}
+.mcb-scroll::-webkit-scrollbar { display: none; }
+
+.mcb-cat-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 11px 7px 7px;
+  border-radius: 12px;
+  background: #FFFFFF;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  text-align: left;
+  flex-shrink: 0;
+  min-width: 138px;
+  transition: transform 0.14s;
+}
+.mcb-cat-item:active { transform: scale(0.97); }
+
+.mcb-cat-item img {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.mcb-cat-meta strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 800;
+  color: #111;
+}
+
+.mcb-cat-meta span {
+  display: block;
+  font-size: 10.5px;
+  color: var(--ink-3);
+  margin-top: 1px;
+  white-space: nowrap;
+}
+
+.mcb-add-cat {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.65);
+  border: 1px dashed rgba(0, 0, 0, 0.16);
+  color: var(--ink-2);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  min-height: 52px;
+}
+
+/* 图鉴分区分组标题（我家主子 vs 集卡册） */
+.dex-group-head {
+  padding: 8px 14px 6px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.dex-group-head strong {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #111;
+}
+.dex-group-head span {
+  font-size: 11px;
+  color: var(--ink-3);
+}
+
+.pc-passport-tag {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(22, 24, 26, 0.76);
+  backdrop-filter: blur(6px);
+  color: #F5F1E6;
+  font-size: 9.5px;
+  font-weight: 700;
+}
+
+/* 相册选中单猫时的轻档案直达条 */
+.album-cat-slimbar {
+  margin: 0 14px 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+}
+.album-cat-slimbar strong {
+  font-weight: 800;
+  color: #111;
+  margin-right: 6px;
+}
+.album-cat-slimbar span {
+  color: var(--ink-2);
+}
+
 /* ===== 真机手机端 100% 原生满屏自适应（自动去掉模拟外框与桌面控制台） ===== */
 @media (max-width: 540px) {
   html, body {
