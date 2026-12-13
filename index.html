@@ -6,51 +6,41 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>MOWO · 纯猫记录与图鉴 Demo</title>
-  <link rel="stylesheet" href="./css/styles.css" />
+  <link rel="stylesheet" href="./css/styles.css?v=7" />
 </head>
 <body>
   <header class="proto-topbar">
     <div class="proto-brand">
       <div class="proto-logo">猫</div>
       <div class="proto-title">
-        <h1>MOWO · 以「记录」为源头的纯猫小红书 MVP（手机自适应版）</h1>
-        <p>5 个 2 字菜单：猫记 · 相册 · [拍猫] · 图鉴 · 我的 —— 一步只做一件事：拍猫 → 写笔记发布 → 自动衍生故事线/时光机/护照/猫卡</p>
+        <h1>MOWO</h1>
       </div>
     </div>
     <div class="proto-controls">
       <div class="mode-switch">
         <button class="mode-btn active" id="btnModeInteractive" type="button">交互体验</button>
-        <button class="mode-btn" id="btnModeBoard" type="button">UI 总画板 (8屏)</button>
+        <button class="mode-btn" id="btnModeBoard" type="button">总画板</button>
       </div>
-      <button class="ctrl-pill dark" id="btnSimulateGift" type="button">🎁 模拟群友发来猫卡</button>
-      <button class="ctrl-pill" id="btnResetDemo" type="button">重置数据</button>
+      <button class="ctrl-pill dark" id="btnSimulateGift" type="button">收到猫卡</button>
+      <button class="ctrl-pill" id="btnResetDemo" type="button">重置</button>
     </div>
   </header>
 
   <main id="interactiveStage" class="stage-interactive">
-    <section class="phone-shell" aria-label="纯猫 MVP 5栏2字居中拍猫原型">
+    <section class="phone-shell" aria-label="MOWO 原型">
       <div id="appRoot" style="display:flex;flex-direction:column;height:100%;position:relative;"></div>
     </section>
 
     <aside class="guide-panel">
       <div class="guide-card">
-        <h3>🎯 清晰归类 · 一步一件事</h3>
-        <ul class="guide-list">
-          <li><strong>拍摄 → 发帖 → 猫卡解耦：</strong>首屏只管拍/选图 → 纯白页写笔记 → 按需建猫卡，自动衍生故事线、时光机与护照。</li>
-          <li><strong>图鉴「卡档一体」分层：</strong>上方置顶<strong>「我家主子」</strong>（猫卡内置终身档案/护照），下方<strong>「集卡册」</strong>（偶遇与好友卡，纯粹收藏不混医疗）。</li>
-          <li><strong>我的「以人为主 + 已有猫咪区」：</strong>顶部个人资料内嵌<strong>「我的猫咪 · N只」</strong>展区，下方纯净展示对外公开笔记与收藏。</li>
-        </ul>
-      </div>
-
-      <div class="guide-card">
-        <h3>🧭 5 个 2 字菜单快捷体验</h3>
+        <h3>快捷页面</h3>
         <div class="quick-jump-grid">
-          <button class="jump-btn" data-jump="feed" type="button">📖 猫记（小红书流）</button>
-          <button class="jump-btn" data-jump="album" type="button">🎞️ 相册（故事线+时光机）</button>
-          <button class="jump-btn" data-jump="camera" type="button">◉ 拍猫（居中首屏）</button>
-          <button class="jump-btn" data-jump="dex-cards" type="button">🃏 图鉴（猫卡+护照）</button>
-          <button class="jump-btn" data-jump="passport" type="button">🛂 阿橘的猫籍护照</button>
-          <button class="jump-btn" data-jump="profile" type="button">👤 我的（主页+测试）</button>
+          <button class="jump-btn" data-jump="feed" type="button">猫记</button>
+          <button class="jump-btn" data-jump="album" type="button">相册</button>
+          <button class="jump-btn" data-jump="camera" type="button">拍猫</button>
+          <button class="jump-btn" data-jump="dex-cards" type="button">图鉴</button>
+          <button class="jump-btn" data-jump="passport" type="button">猫咪护照</button>
+          <button class="jump-btn" data-jump="profile" type="button">我的</button>
         </div>
       </div>
     </aside>
@@ -60,7 +50,7 @@
   <input id="realFileInput" class="hidden-input" type="file" accept="image/*" multiple />
   <input id="realCameraInput" class="hidden-input" type="file" accept="image/*" capture="environment" />
 
-  <script src="./js/data.js"></script>
-  <script src="./js/app.js"></script>
+  <script src="./js/data.js?v=7"></script>
+  <script src="./js/app.js?v=7"></script>
 </body>
 </html>

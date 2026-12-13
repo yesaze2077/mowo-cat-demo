@@ -1,5 +1,5 @@
 (function () {
-  const STORAGE_KEY = 'mowo_cat_unified_v5';
+  const STORAGE_KEY = 'mowo_cat_unified_v8';
 
   function deepClone(obj) { return JSON.parse(JSON.stringify(obj)); }
 
@@ -197,8 +197,20 @@
 
   const CAT_SILHOUETTE_SVG = '<svg width="32" height="32" viewBox="0 0 32 32" fill="currentColor"><path d="M7.5 11.2L9.8 5L14.1 8.5C15.3 8.1 16.7 8.1 17.9 8.5L22.2 5L24.5 11.2C26.2 13.1 27 15.6 26.5 18.4C25.8 22.9 21.6 26 16 26C10.4 26 6.2 22.9 5.5 18.4C5 15.6 5.8 13.1 7.5 11.2Z"/></svg>';
 
-  const RECORD_TYPES = ['日常记录', '✦ 第一次', '🎂 生日/周年', '🏥 就医/疫苗', '🎄 节日纪念', '❄️ 季节瞬间'];
+  const RECORD_TYPES = ['日常', '第一次', '生日/周年', '就医/疫苗', '节日'];
   const QUICK_TOPICS = ['日常', '睡姿', '干饭', '搞怪', '美照', '养猫心得', '偶遇'];
+
+  function isHealthMilestone(m) {
+    return Boolean(m && (m.includes('就医') || m.includes('疫苗') || m.includes('体检')));
+  }
+
+  function isSpecialMilestone(m) {
+    return Boolean(m && m !== '日常' && m !== '日常记录' && m !== '普通日常');
+  }
+
+  function cleanMilestoneText(m) {
+    return String(m || '').replace(/^(?:✦|🎂|🏥|🎄|❄️|🍂)\s*/u, '');
+  }
 
   const AUTHOR_PROFILES = {
     u_partner: { id: 'u_partner', nickname: '小周', avatarText: '周', color: '#E58238', city: '杭州', bio: '和椰子冻一起照顾阿橘与年糕的日常摄影师。', fans: 64, catIds: ['cat_2', 'cat_1'] },
@@ -278,7 +290,7 @@
   function getDynamicMemories(selectedCat) {
     const base = deepClone(window.CAT_DATA.timeMachineMemories);
     const userMilestones = dataState.records.filter(
-      (r) => isMyOrFamilyRecord(r) && r.milestone && r.milestone !== '日常记录' && r.id.startsWith('rec_17')
+      (r) => isMyOrFamilyRecord(r) && isSpecialMilestone(r.milestone) && r.id.startsWith('rec_17')
     );
     if (userMilestones.length > 0) {
       const latest = userMilestones[0];
@@ -286,15 +298,15 @@
       base.unshift({
         id: 'mem_dynamic_latest',
         catId: latest.catIds[0] || 'all',
-        triggerType: '刚刚珍藏 · 新回忆',
-        badge: latest.milestone,
+        triggerType: '新回忆',
+        badge: cleanMilestoneText(latest.milestone),
         title: (latest.title || latest.body || `${cat ? cat.name : '猫咪'}的新时刻`).slice(0, 22),
-        subtitle: `${latest.date} · 由记录自动汇入时光机`,
+        subtitle: latest.date,
         cover: latest.image,
         slides: userMilestones.slice(0, 4).map((m) => ({
           image: m.image,
           date: m.date,
-          tag: m.milestone,
+          tag: cleanMilestoneText(m.milestone),
           caption: m.body || m.title,
           isVideo: m.mediaType === 'video'
         }))
@@ -340,7 +352,7 @@
       body: '',
       tags: ['日常'],
       catIds: preselectCatIds !== undefined ? preselectCatIds : ['cat_1'],
-      milestone: preselectMilestone || '日常记录',
+      milestone: preselectMilestone || '日常',
       date: formatToday(),
       visibility: 'public',
       ai
@@ -428,13 +440,11 @@
     `;
   }
 
-  // ===== 步骤 2：小红书式纯白发布编辑页 —— 只做一件事：写好这条记录并配置标签/关联猫 =====
+  // ===== 步骤 2：小红书式纯白发布编辑页 =====
   function renderComposeScreen(opts = {}) {
     const c = opts.mockCompose || ui.compose;
     const myCats = dataState.cats.filter((cat) => cat.ownership !== 'friend');
     const ai = c.ai || buildAiForPhoto(false);
-    const aiBreed = getBreed(ai.breedId);
-    const isNewBreed = !getLitBreedMap()[ai.breedId];
     const todayStr = formatToday();
     const dateLabel = !c.date || c.date === todayStr ? '今天' : c.date;
 
@@ -443,12 +453,11 @@
         <div class="wx-statusbar"><span>18:08</span><span>5G 100%</span></div>
         <div class="wx-top-row" style="border-bottom:1px solid var(--line);">
           <button class="icon-btn-min" data-action="back" type="button" style="font-size:20px;">‹</button>
-          <span style="font-size:15px;font-weight:800;">记录猫咪</span>
+          <span style="font-size:15px;font-weight:800;">记录</span>
           ${renderCapsule(false)}
         </div>
 
         <div class="compose-body">
-          <!-- 1. 已选素材横排（支持 1-4 张，可删除/补加） -->
           <div class="compose-media-strip">
             ${c.images.map((img, i) => `
               <div class="cm-thumb">
@@ -458,16 +467,14 @@
               </div>
             `).join('')}
             ${c.images.length < 4 && c.mediaType !== 'video' ? `
-              <button class="cm-add-box" data-action="compose-add-img" type="button">
-                <span style="font-size:20px;line-height:1;">+</span>
-                <span>加图 (${c.images.length}/4)</span>
+              <button class="cm-add-box" data-action="compose-add-img" type="button" aria-label="添加照片">
+                <span style="font-size:24px;line-height:1;">+</span>
               </button>
             ` : ''}
           </div>
 
-          <!-- 2. 标题与正文（小红书原味纯净排版） -->
-          <input id="composeTitleInput" class="compose-title-input" type="text" value="${escapeHtml(c.title)}" placeholder="填写标题（选填）" />
-          <textarea id="composeBodyInput" class="compose-body-input" placeholder="记录此刻的故事、日常趣事或就医细节...">${escapeHtml(c.body)}</textarea>
+          <input id="composeTitleInput" class="compose-title-input" type="text" value="${escapeHtml(c.title)}" placeholder="添加标题" />
+          <textarea id="composeBodyInput" class="compose-body-input" placeholder="添加正文...">${escapeHtml(c.body)}</textarea>
 
           <div class="compose-topic-row">
             ${QUICK_TOPICS.map((t) => `
@@ -475,11 +482,9 @@
             `).join('')}
           </div>
 
-          <!-- 3. 关联猫咪（决定自动归入哪只猫的故事线；也可一键 AI 建新猫卡） -->
           <div class="compose-section">
             <div class="compose-sec-head">
               <strong>关联猫咪</strong>
-              <span>${c.catIds.length ? '发布后自动归入该猫故事线' : '未选猫将作为纯养猫笔记'}</span>
             </div>
             <div class="compose-cat-list">
               ${myCats.map((cat) => `
@@ -489,27 +494,24 @@
                 </button>
               `).join('')}
               <button class="ccat-ai-new" data-action="open-mint-from-compose" type="button">
-                <span>✨ ${isNewBreed ? `点亮${aiBreed.name.replace('中华田园', '')}` : '+ 新猫建卡'}</span>
+                <span>+ 新猫咪</span>
               </button>
             </div>
           </div>
 
-          <!-- 4. 记录类型（日常 / 第一次 / 生日 / 就医疫苗自动同步护照 / 节日） -->
           <div class="compose-section">
             <div class="compose-sec-head">
-              <strong>时刻印记</strong>
-              <span>${c.milestone === '🏥 就医/疫苗' ? '将自动同步至猫咪护照 🛂' : c.milestone !== '日常记录' ? '将自动收入时光机回忆 ✨' : '选填'}</span>
+              <strong>记录类型</strong>
             </div>
             <div class="compose-cat-list">
               ${RECORD_TYPES.map((rt) => `
-                <button class="ct-pill ${c.milestone === rt ? 'active' : ''}" data-action="compose-set-ms" data-val="${escapeHtml(rt)}" type="button">${escapeHtml(rt)}</button>
+                <button class="ct-pill ${cleanMilestoneText(c.milestone) === rt ? 'active' : ''}" data-action="compose-set-ms" data-val="${escapeHtml(rt)}" type="button">${escapeHtml(rt)}</button>
               `).join('')}
             </div>
           </div>
 
-          <!-- 5. 拍摄日期 & 可见范围 -->
           <div class="compose-row-item">
-            <span>📅 拍摄日期</span>
+            <span>日期</span>
             <label class="compose-date-btn">
               <span>${escapeHtml(dateLabel)} ›</span>
               <input id="composeDateInput" type="date" value="${escapeHtml(c.date || todayStr)}" />
@@ -517,21 +519,20 @@
           </div>
 
           <div class="compose-row-item">
-            <span>👁️ 谁可以看</span>
+            <span>可见范围</span>
             <div class="vis-switch">
-              <button class="vis-opt ${c.visibility === 'public' ? 'active' : ''}" data-action="compose-set-vis" data-val="public" type="button">公开到猫记</button>
-              <button class="vis-opt ${c.visibility === 'private' ? 'active' : ''}" data-action="compose-set-vis" data-val="private" type="button">仅相册私密</button>
+              <button class="vis-opt ${c.visibility === 'public' ? 'active' : ''}" data-action="compose-set-vis" data-val="public" type="button">公开</button>
+              <button class="vis-opt ${c.visibility === 'private' ? 'active' : ''}" data-action="compose-set-vis" data-val="private" type="button">私密</button>
             </div>
           </div>
         </div>
 
         <div class="compose-footer">
           <button class="draft-btn-min" data-action="save-draft" type="button">
-            <span style="font-size:15px;">📝</span>
             <span>存草稿</span>
           </button>
           <button class="publish-btn-main" data-action="submit-record" type="button">
-            ${c.visibility === 'public' ? '发布笔记' : '存为私密记录'}
+            ${c.visibility === 'public' ? '发布' : '保存'}
           </button>
         </div>
 
@@ -541,43 +542,38 @@
     `;
   }
 
-  // ===== 步骤 3（按需独立浮层）：铸造专属猫卡（仅负责一件事：给新猫建卡） =====
+  // ===== 步骤 3（按需独立浮层）：生成猫卡 =====
   function renderMintOverlay(ctx) {
     if (!ctx) return '';
     const breedId = ctx.breedId || ctx.ai.breedId;
     const nameVal = ctx.name !== undefined ? ctx.name : ctx.ai.suggestedName;
     const litMap = getLitBreedMap();
-    const isNew = !litMap[breedId];
     const existingSameBreed = (litMap[breedId] || []).find((c) => c.ownership !== 'friend');
 
     return `
       <div class="mint-overlay" data-action="close-mint">
-        <div style="font-size:11.5px;font-weight:700;color:${isNew ? '#FDE047' : '#86EFAC'};margin-bottom:8px;letter-spacing:0.6px;" data-stop="1">
-          ${isNew ? '✨ 即将点亮新品种图鉴' : '✨ 为这只新猫生成专属猫卡'} · #${String(dataState.nextSerial).padStart(4, '0')}
-        </div>
         ${existingSameBreed ? `
           <button class="dup-cat-hint" data-action="merge-existing-cat" data-cat-id="${existingSameBreed.id}" type="button" data-stop="1">
-            <span>是已有的「${escapeHtml(existingSameBreed.name)}」？防重复建卡</span>
-            <span>直接关联它 ›</span>
+            <span>关联已有「${escapeHtml(existingSameBreed.name)}」</span>
+            <span>›</span>
           </button>
         ` : ''}
         <div class="polaroid-mint-card" data-stop="1">
           <img class="polaroid-mint-img" src="${escapeHtml(ctx.image)}" alt="新猫卡" />
           <div class="pm-inline-row">
-            <input id="mintInlineName" class="pm-name-input" type="text" value="${escapeHtml(nameVal)}" placeholder="给猫咪起个名字" />
+            <input id="mintInlineName" class="pm-name-input" type="text" value="${escapeHtml(nameVal)}" placeholder="猫咪名字" />
             <select id="mintInlineBreed" class="pm-breed-select">
-              ${window.CAT_DATA.breeds.map((b) => `<option value="${b.id}" ${b.id === breedId ? 'selected' : ''}>${escapeHtml(b.name)}</option>`).join('')}
+              ${window.CAT_DATA.breeds.map((b) => `<option value="${b.id}" ${b.id === breedId ? 'selected' : ''}>${escapeHtml(b.name.replace('中华田园', ''))}</option>`).join('')}
             </select>
           </div>
-          <div class="pm-mix-line">${escapeHtml(ctx.ai.mixText)}</div>
           <div class="pm-owner-pills">
-            <button class="pm-owner-btn ${ctx.ownership === 'owned' ? 'active' : ''}" data-action="set-mint-own" data-val="owned" type="button">我家主子</button>
-            <button class="pm-owner-btn ${ctx.ownership === 'encountered' ? 'active' : ''}" data-action="set-mint-own" data-val="encountered" type="button">偶遇记录</button>
+            <button class="pm-owner-btn ${ctx.ownership === 'owned' ? 'active' : ''}" data-action="set-mint-own" data-val="owned" type="button">我的猫</button>
+            <button class="pm-owner-btn ${ctx.ownership === 'encountered' ? 'active' : ''}" data-action="set-mint-own" data-val="encountered" type="button">偶遇</button>
           </div>
         </div>
         <div style="width:100%;display:grid;grid-template-columns:1fr 1.5fr;gap:10px;margin-top:14px;" data-stop="1">
           <button class="pbtn-ghost" data-action="close-mint-btn" type="button">取消</button>
-          <button class="pbtn-solid" data-action="confirm-mint-card" type="button">确认生成猫卡</button>
+          <button class="pbtn-solid" data-action="confirm-mint-card" type="button">生成猫卡</button>
         </div>
       </div>
     `;
@@ -693,7 +689,7 @@
       <div class="phone-body">
         ${showMintNudge ? `
           <div class="post-mint-nudge">
-            <span>✨ AI 识出「${escapeHtml(getBreed(rec.aiHintBreedId).name.replace('中华田园', ''))}」，要顺手生成猫卡吗？</span>
+            <span>识别到「${escapeHtml(getBreed(rec.aiHintBreedId).name.replace('中华田园', ''))}」</span>
             <button data-action="open-mint-from-post" data-record-id="${rec.id}" type="button">生成猫卡</button>
           </div>
         ` : ''}
@@ -703,7 +699,7 @@
           ${rec.title ? `<h1>${escapeHtml(rec.title)}</h1>` : ''}
           <p>${escapeHtml(rec.body)}</p>
           <div class="post-time-line">
-            ${escapeHtml(rec.date)}${rec.milestone ? ` · ${escapeHtml(rec.milestone)}` : ''} · 位置已自动脱敏
+            ${escapeHtml(rec.date)}
           </div>
 
           ${linkedCats.map((lc) => `
@@ -712,17 +708,17 @@
                 <img src="${escapeHtml(lc.cover)}" alt="${escapeHtml(lc.name)}" />
                 <div>
                   <strong>${escapeHtml(lc.name)}</strong>
-                  <span>${escapeHtml(getBreed(lc.breedId).name)} · ${escapeHtml(lc.serialNo)}</span>
+                  <span>${escapeHtml(getBreed(lc.breedId).name.replace('中华田园', ''))}</span>
                 </div>
               </div>
-              <span class="lcm-arrow">看猫卡 ›</span>
+              <span class="lcm-arrow">›</span>
             </button>
           `).join('')}
         </div>
 
         <div class="comments-wrap">
           <div style="font-size:12px;font-weight:700;color:var(--ink-3);margin-bottom:12px;">共 ${rec.comments.length} 条评论</div>
-          ${rec.comments.length === 0 ? '<div style="font-size:12.5px;color:var(--ink-3);">还没有评论，夸夸这只小猫吧</div>' : rec.comments.map((c) => `
+          ${rec.comments.length === 0 ? '<div style="font-size:12.5px;color:var(--ink-3);">暂无评论</div>' : rec.comments.map((c) => `
             <div class="comment-row">
               <span class="c-av">${escapeHtml(c.author.slice(0, 1))}</span>
               <div class="c-main">
@@ -838,9 +834,9 @@
         <div class="album-cat-slimbar">
           <div>
             <strong>${escapeHtml(selectedCat.name)}</strong>
-            <span>${selectedCat.birthDate ? calcCatAgeLabel(selectedCat.birthDate) + ' · ' : ''}${selectedCat.homeDate ? `相伴第 ${calcDaysTogether(selectedCat.homeDate)} 天` : getBreed(selectedCat.breedId).name}</span>
+            <span>${selectedCat.birthDate ? calcCatAgeLabel(selectedCat.birthDate) : getBreed(selectedCat.breedId).name.replace('中华田园', '')}</span>
           </div>
-          <button style="font-weight:700;color:#111;" data-action="open-passport" data-cat-id="${selectedCat.id}" type="button">🛂 档案/护照 ›</button>
+          <button style="font-weight:700;color:#111;" data-action="open-passport" data-cat-id="${selectedCat.id}" type="button">猫咪护照 ›</button>
         </div>
       ` : ''}
 
@@ -853,12 +849,11 @@
                 <div class="memory-grad"></div>
                 <div class="memory-content">
                   <div class="memory-top-row">
-                    <span class="memory-badge">${escapeHtml(mem.badge)}</span>
+                    <span class="memory-badge">${escapeHtml(cleanMilestoneText(mem.badge))}</span>
                     <span class="memory-play-chip">▶ 时光机</span>
                   </div>
                   <div>
                     <div class="memory-title">${escapeHtml(mem.title)}</div>
-                    <div class="memory-sub">${escapeHtml(mem.subtitle)}</div>
                   </div>
                 </div>
               </button>
@@ -866,32 +861,31 @@
           </div>
         ` : ''}
 
-        ${entries.length === 0 ? '<div class="empty-min">发帖或记录就医/日常后，这里会自动归纳出猫咪故事线</div>' : ui.albumView === 'story' ? `
+        ${entries.length === 0 ? '<div class="empty-min">暂无记录</div>' : ui.albumView === 'story' ? `
           <div class="storyline-wrap">
             ${entries.map((rec) => {
               const relatedCats = (rec.catIds || []).map((id) => getCat(id)).filter(Boolean);
               const primaryCat = relatedCats[0] || null;
-              const catLabel = relatedCats.map((c) => c.name).join(' & ');
-              const age = primaryCat && primaryCat.birthDate ? calcCatAgeLabel(primaryCat.birthDate, rec.date) : '';
+              const catLabel = selectedCat ? '' : relatedCats.map((c) => c.name).join(' · ');
               const dateShort = (rec.date || '').slice(5).replace('-', '月') + '日';
-              const isMs = !!(rec.milestone && rec.milestone !== '日常记录');
-              const isVac = rec.milestone === '🏥 就医/疫苗' || rec.milestone === '🏥 疫苗/体检';
+              const isMs = isSpecialMilestone(rec.milestone);
+              const isVac = isHealthMilestone(rec.milestone);
               return `
                 <article class="story-node">
                   <span class="story-dot ${isMs ? 'milestone' : ''}">${isMs ? '✦' : ''}</span>
                   <div class="story-head">
-                    <span class="story-date">${escapeHtml(dateShort)}${catLabel ? ` · ${escapeHtml(catLabel)}` : ''}${age ? `（${escapeHtml(age)}）` : ''}</span>
-                    ${isMs ? `<span class="story-ms-tag">${escapeHtml(rec.milestone)}</span>` : ''}
+                    <span class="story-date">${escapeHtml(dateShort)}${catLabel ? ` · ${escapeHtml(catLabel)}` : ''}</span>
+                    ${isMs ? `<span class="story-ms-tag">${escapeHtml(cleanMilestoneText(rec.milestone))}</span>` : ''}
                   </div>
                   ${renderStoryMedia(rec)}
                   ${rec.title ? `<div style="margin:9px 2px 0;font-size:14px;font-weight:700;color:#111;">${escapeHtml(rec.title)}</div>` : ''}
                   ${rec.body ? `<p class="story-text" style="margin-top:${rec.title ? '4px' : '9px'};">${escapeHtml(rec.body)}</p>` : ''}
                   <div class="story-foot">
-                    <span>${rec.visibility === 'public' ? '公开猫记' : '🔒 私密记录'} · ${escapeHtml(rec.authorName)}</span>
+                    <span>${rec.visibility === 'private' ? '私密' : ''}</span>
                     ${isVac && primaryCat
-                      ? `<button class="story-sync-link" data-action="open-passport" data-cat-id="${primaryCat.id}" type="button">🛂 已归档至护照 ›</button>`
+                      ? `<button class="story-sync-link" data-action="open-passport" data-cat-id="${primaryCat.id}" type="button">猫咪护照 ›</button>`
                       : rec.visibility === 'public'
-                        ? `<button class="story-sync-link" data-action="open-post" data-record-id="${rec.id}" type="button">看互动 · ${rec.likes}赞 ›</button>`
+                        ? `<button class="story-sync-link" data-action="open-post" data-record-id="${rec.id}" type="button">♡ ${rec.likes} ›</button>`
                         : `<button style="color:var(--ink-3);" data-action="open-edit-story" data-record-id="${rec.id}" type="button">编辑</button>`
                     }
                   </div>
@@ -903,7 +897,6 @@
           <section>
             <div class="ios-month-head">
               <strong>${escapeHtml(g.title)}</strong>
-              <span>${escapeHtml(g.sub)}</span>
             </div>
             <div class="ios-grid-3">
               ${g.items.map((rec) => `
@@ -939,10 +932,7 @@
               ${slides.map((_, i) => `<div class="tm-bar ${i < idx ? 'done' : i === idx ? 'active' : ''}"><div class="tm-bar-fill"></div></div>`).join('')}
             </div>
             <div class="tm-head">
-              <div>
-                <div style="font-size:12px;font-weight:800;">${escapeHtml(mem.badge)}</div>
-                <div style="font-size:10.5px;opacity:0.72;margin-top:2px;">${isRainbow ? '✨ 喵星静谧纪念册' : escapeHtml(mem.triggerType)} · 轻点画面左右翻页</div>
-              </div>
+              <div style="font-size:12.5px;font-weight:800;">${escapeHtml(cleanMilestoneText(mem.badge))}</div>
               <button style="color:#FFF;font-size:20px;padding:4px 8px;" data-action="close-memory" type="button" aria-label="关闭时光机">✕</button>
             </div>
           </div>
@@ -953,14 +943,14 @@
           </div>
 
           <div class="tm-caption-block">
-            <span class="tm-slide-tag">${escapeHtml(slide.tag)}</span>
+            <span class="tm-slide-tag">${escapeHtml(cleanMilestoneText(slide.tag))}</span>
             <div class="tm-slide-date">${escapeHtml(slide.date)}</div>
             <p class="tm-slide-text">${escapeHtml(slide.caption)}</p>
             <div class="tm-bottom-actions">
-              <button class="pbtn-ghost" data-action="open-memory-poster" data-mem-id="${escapeHtml(mem.id)}" type="button" style="height:40px;font-size:12.5px;">生成回忆长图</button>
+              <button class="pbtn-ghost" data-action="open-memory-poster" data-mem-id="${escapeHtml(mem.id)}" type="button" style="height:40px;font-size:12.5px;">保存长图</button>
               ${isRainbow
-                ? `<button class="pbtn-solid" data-action="tm-letter" type="button" style="height:40px;font-size:12.5px;">✨ 写一句给它</button>`
-                : `<button class="pbtn-solid" data-action="tm-shoot-now" data-cat-id="${escapeHtml(mem.catId)}" type="button" style="height:40px;font-size:12.5px;">今昔对比拍一张</button>`
+                ? `<button class="pbtn-solid" data-action="tm-letter" type="button" style="height:40px;font-size:12.5px;">写封信</button>`
+                : `<button class="pbtn-solid" data-action="tm-shoot-now" data-cat-id="${escapeHtml(mem.catId)}" type="button" style="height:40px;font-size:12.5px;">拍张照</button>`
               }
             </div>
           </div>
@@ -989,13 +979,12 @@
           <div class="pc-img">
             <img src="${escapeHtml(cat.cover)}" alt="${escapeHtml(cat.name)}" />
             <span class="pc-num">#${escapeHtml(cat.serialNo.replace('CAT-', ''))}</span>
-            ${isOwned ? '<span class="pc-passport-tag">🛂 档案/护照</span>' : ''}
           </div>
           <div class="pc-name-row">
             <strong>${escapeHtml(cat.name)}</strong>
-            <span>${isOwned ? (age || '主子') : escapeHtml(cat.sourceLabel.slice(0, 2))}</span>
+            <span>${isOwned ? age : escapeHtml(cat.sourceLabel.slice(0, 2))}</span>
           </div>
-          <div class="pc-breed">${escapeHtml(getBreed(cat.breedId).name)}</div>
+          <div class="pc-breed">${escapeHtml(getBreed(cat.breedId).name.replace('中华田园', ''))}</div>
         </button>
       `;
     }
@@ -1015,25 +1004,23 @@
 
       ${ui.dexSubTab === 'cards' ? `
         <div class="sub-filter-line">
-          <button class="${ui.cardFilter === 'all' ? 'active' : ''}" data-action="set-card-f" data-val="all" type="button">全部 ${dataState.cats.length}</button>
-          <button class="${ui.cardFilter === 'owned' ? 'active' : ''}" data-action="set-card-f" data-val="owned" type="button">自家猫档 ${ownedCards.length}</button>
+          <button class="${ui.cardFilter === 'all' ? 'active' : ''}" data-action="set-card-f" data-val="all" type="button">全部</button>
+          <button class="${ui.cardFilter === 'owned' ? 'active' : ''}" data-action="set-card-f" data-val="owned" type="button">我的猫</button>
           <button class="${ui.cardFilter === 'encountered' ? 'active' : ''}" data-action="set-card-f" data-val="encountered" type="button">偶遇</button>
-          <button class="${ui.cardFilter === 'friend' ? 'active' : ''}" data-action="set-card-f" data-val="friend" type="button">好友换卡</button>
+          <button class="${ui.cardFilter === 'friend' ? 'active' : ''}" data-action="set-card-f" data-val="friend" type="button">好友</button>
         </div>
         <div class="phone-body">
           ${ui.cardFilter === 'all' ? `
             ${ownedCards.length > 0 ? `
               <div class="dex-group-head">
-                <strong>我家主子 (${ownedCards.length})</strong>
-                <span>卡档一体 · 含终身护照与就医档案</span>
+                <strong>我的猫咪</strong>
               </div>
               <div class="card-gallery" style="padding-bottom:12px;">
                 ${ownedCards.map(renderPolaroidCardItem).join('')}
               </div>
             ` : ''}
             <div class="dex-group-head">
-              <strong>集卡册 · 偶遇与好友 (${collectedCards.length})</strong>
-              <span>纪念相遇与互换 · 点亮品种百科</span>
+              <strong>收集的猫卡</strong>
             </div>
             <div class="card-gallery">
               ${collectedCards.map(renderPolaroidCardItem).join('')}
@@ -1067,7 +1054,7 @@
     `;
   }
 
-  // ===== 猫卡详情页（按关系自动分层：自家主子显示终身档案/护照 + 全量故事线；偶遇/好友卡仅显示纯粹藏品信息与公开动态） =====
+  // ===== 猫卡详情页 =====
   function renderCatDetailScreen(catId, forBoard = false) {
     const cat = getCat(catId) || dataState.cats[0];
     const breed = getBreed(cat.breedId);
@@ -1075,16 +1062,12 @@
     const catRecs = dataState.records.filter((r) => recordBelongsToCat(r, cat.id) && (isOwned || r.visibility === 'public'));
     const isFollowed = dataState.followedCatIds.includes(cat.id);
     const age = cat.birthDate ? calcCatAgeLabel(cat.birthDate) : '';
-    const pp = isOwned ? ensurePassport(cat) : null;
-    const vacCount = isOwned
-      ? catRecs.filter((r) => r.milestone === '🏥 就医/疫苗' || r.milestone === '🏥 疫苗/体检').length + (pp.vaccines ? pp.vaccines.length : 0)
-      : 0;
 
     return `
       <div class="wx-statusbar"><span>18:08</span><span>5G 100%</span></div>
       <div class="wx-top-row">
         <button class="icon-btn-min" data-action="back" type="button" style="font-size:20px;">‹</button>
-        <span style="font-size:14.5px;font-weight:800;">${isOwned ? '猫咪档案与猫卡' : '收藏猫卡'}</span>
+        <span style="font-size:14.5px;font-weight:800;">猫卡</span>
         ${renderCapsule(false)}
       </div>
 
@@ -1094,35 +1077,26 @@
             <img src="${escapeHtml(cat.cover)}" alt="${escapeHtml(cat.name)}" />
             <div class="cd-title">
               <h2>${escapeHtml(cat.name)}</h2>
-              <button style="font-size:12px;font-weight:700;color:var(--ink-2);" data-action="open-breed" data-breed-id="${breed.id}" type="button">${escapeHtml(breed.name)} ›</button>
+              <button style="font-size:12px;font-weight:700;color:var(--ink-2);" data-action="open-breed" data-breed-id="${breed.id}" type="button">${escapeHtml(breed.name.replace('中华田园', ''))} ›</button>
             </div>
             <div class="cd-meta-lines">
-              <div>${escapeHtml(cat.serialNo)} · ${escapeHtml(cat.sourceLabel)}${age ? ` · ${escapeHtml(age)}` : ''}${cat.status === 'rainbow' ? ' · ✨ 在喵星' : ''}</div>
-              <div>首次记录：${escapeHtml(cat.firstRecorder)}（${escapeHtml(cat.firstRecordDate)}）</div>
-              ${cat.fromFriend ? `<div>收藏自好友 ${escapeHtml(cat.fromFriend)} 的微信猫卡分享</div>` : ''}
+              <div>${escapeHtml(cat.serialNo)}${age ? ` · ${escapeHtml(age)}` : ''}${cat.fromFriend ? ` · 来自 ${escapeHtml(cat.fromFriend)}` : ''}${cat.status === 'rainbow' ? ' · 在喵星' : ''}</div>
               ${cat.feature ? `<div style="margin-top:6px;color:#111;">${escapeHtml(cat.feature)}</div>` : ''}
             </div>
 
             ${isOwned ? `
               <button class="passport-entry-pill" data-action="open-passport" data-cat-id="${cat.id}" type="button">
-                <div>
-                  <strong>🛂 终身猫籍护照 · CAT PASSPORT</strong>
-                  <span>${vacCount} 条就医/疫苗档案 · 上门喂猫与跨院转诊交接</span>
-                </div>
-                <span style="font-size:15px;opacity:0.8;">›</span>
+                <strong>🛂 猫咪护照</strong>
+                <span>›</span>
               </button>
-            ` : (cat.aiMix && cat.aiMix.length ? `
-              <div style="margin-top:10px;padding:9px 11px;border-radius:11px;background:var(--bg-subtle);font-size:11.5px;color:var(--ink-2);">
-                ✨ AI 血统趣味构成：${cat.aiMix.map((m) => `${m.pct}% ${escapeHtml(m.name.replace('隐藏成分：', ''))}`).join(' · ')}
-              </div>
-            ` : '')}
+            ` : ''}
           </div>
 
           <div class="cd-section-title">
-            <span>${isOwned ? `${escapeHtml(cat.name)}的故事线 (${catRecs.length})` : `关联公开笔记 (${catRecs.length})`}</span>
-            ${isOwned ? `<button style="font-size:12px;color:var(--ink-3);font-weight:600;" data-action="jump-cat-album" data-cat-id="${cat.id}" type="button">看时间轴 ›</button>` : ''}
+            <span>${isOwned ? '故事线' : '相关笔记'}</span>
+            ${isOwned ? `<button style="font-size:12px;color:var(--ink-3);font-weight:600;" data-action="jump-cat-album" data-cat-id="${cat.id}" type="button">全部 ›</button>` : ''}
           </div>
-          ${catRecs.length === 0 ? `<div style="font-size:12px;color:var(--ink-3);padding:8px 0;">${isOwned ? '暂无关联记录' : '暂无更多公开笔记'}</div>` : `
+          ${catRecs.length === 0 ? '<div style="font-size:12px;color:var(--ink-3);padding:8px 0;">暂无记录</div>' : `
             <div class="ios-grid-3" style="border-radius:12px;overflow:hidden;">
               ${catRecs.slice(0, 6).map((rec) => `
                 <button class="ios-cell" data-action="${rec.visibility === 'public' ? 'open-post' : 'open-lightbox'}" data-record-id="${rec.id}" type="button">
@@ -1135,18 +1109,18 @@
       </div>
 
       <div class="sticky-actions">
-        ${!isOwned ? `<button class="btn-icon-pill" data-action="toggle-follow-cat" data-cat-id="${cat.id}" type="button">${isFollowed ? '★ 已追更' : '☆ 追更'}</button>` : ''}
-        <button class="btn-soft" data-action="share-cat" data-cat-id="${cat.id}" type="button">换卡分享</button>
+        ${!isOwned ? `<button class="btn-icon-pill" data-action="toggle-follow-cat" data-cat-id="${cat.id}" type="button">${isFollowed ? '已追更' : '追更'}</button>` : ''}
+        <button class="btn-soft" data-action="share-cat" data-cat-id="${cat.id}" type="button">分享猫卡</button>
         ${cat.ownership !== 'friend'
           ? `<button class="btn-black" data-action="shoot-for-cat" data-cat-id="${cat.id}" type="button">记一笔</button>`
-          : `<button class="btn-black" data-action="open-breed" data-breed-id="${breed.id}" type="button">看品种百科</button>`
+          : `<button class="btn-black" data-action="open-breed" data-breed-id="${breed.id}" type="button">品种百科</button>`
         }
       </div>
       ${!forBoard ? renderGlobalOverlays() : ''}
     `;
   }
 
-  // ===== 终身猫籍护照页 =====
+  // ===== 猫咪护照页 =====
   function renderCatPassportScreen(catId, forBoard = false) {
     const cat = getCat(catId) || dataState.cats[0];
     const breed = getBreed(cat.breedId);
@@ -1156,8 +1130,8 @@
     const isRainbow = cat.status === 'rainbow';
 
     const storyVaccines = dataState.records
-      .filter((r) => recordBelongsToCat(r, cat.id) && (r.milestone === '🏥 就医/疫苗' || r.milestone === '🏥 疫苗/体检'))
-      .map((r) => ({ date: r.date, title: r.title || '就医 / 疫苗留档', detail: r.body, recordId: r.id, thumb: r.image }));
+      .filter((r) => recordBelongsToCat(r, cat.id) && isHealthMilestone(r.milestone))
+      .map((r) => ({ date: r.date, title: r.title || '就医 / 疫苗', detail: r.body, recordId: r.id, thumb: r.image }));
 
     const allHealthLogs = [
       ...storyVaccines,
@@ -1168,6 +1142,7 @@
       <div class="wx-statusbar"><span>18:08</span><span>5G 100%</span></div>
       <div class="wx-top-row">
         <button class="icon-btn-min" data-action="back" type="button" style="font-size:20px;">‹</button>
+        <span style="font-size:14.5px;font-weight:800;">猫咪护照</span>
         <div class="top-right-group">
           <button style="font-size:12px;font-weight:700;color:var(--ink-2);" data-action="open-edit-passport" data-cat-id="${cat.id}" type="button">编辑</button>
           ${renderCapsule(false)}
@@ -1179,45 +1154,44 @@
           <div class="passport-booklet">
             <div class="pp-banner">
               <div class="pp-banner-left">
-                <span class="pp-eyebrow">CAT PASSPORT · 终身猫籍护照</span>
+                <span class="pp-eyebrow">CAT PASSPORT</span>
                 <span class="pp-banner-title">${escapeHtml(cat.serialNo)}</span>
               </div>
               <button class="pp-status-toggle ${isRainbow ? 'rainbow' : ''}" data-action="toggle-cat-status" data-cat-id="${cat.id}" type="button">
-                ${isRainbow ? '✨ 在喵星' : '● 在身边'}
+                ${isRainbow ? '在喵星' : '在身边'}
               </button>
             </div>
 
             <div class="pp-id-block">
               <img class="pp-photo" src="${escapeHtml(cat.cover)}" alt="${escapeHtml(cat.name)}" />
               <div class="pp-fields">
-                <div class="pp-field"><label>NAME 姓名</label><strong>${escapeHtml(cat.name)}</strong></div>
-                <div class="pp-field"><label>BREED 品种</label><strong>${escapeHtml(breed.name.replace('中华田园', ''))}</strong></div>
-                <div class="pp-field"><label>AGE 宠龄</label><strong>${escapeHtml(age)}</strong></div>
-                <div class="pp-field"><label>WEIGHT 体重</label><strong>${escapeHtml(pp.weight)}</strong></div>
-                <div class="pp-field full"><label>SEX & STATUS 性别 / 相伴</label><strong>${escapeHtml(cat.gender || '猫咪')}${days ? ` · 到家第 ${days} 天` : ''}</strong></div>
+                <div class="pp-field"><label>名字</label><strong>${escapeHtml(cat.name)}</strong></div>
+                <div class="pp-field"><label>品种</label><strong>${escapeHtml(breed.name.replace('中华田园', ''))}</strong></div>
+                <div class="pp-field"><label>年龄</label><strong>${escapeHtml(age)}</strong></div>
+                <div class="pp-field"><label>体重</label><strong>${escapeHtml(pp.weight)}</strong></div>
+                <div class="pp-field full"><label>状态</label><strong>${escapeHtml(cat.gender || '猫咪')}${days ? ` · 相伴 ${days} 天` : ''}</strong></div>
               </div>
             </div>
 
             <div class="pp-section">
               <div class="pp-sec-head">
-                <strong>上门喂猫 / 寄养交接说明</strong>
-                <span>不绑医院 · 随猫终身</span>
+                <strong>日常照护</strong>
               </div>
-              <div class="pp-care-item"><b>饮食习惯</b>${escapeHtml(pp.diet)}</div>
-              <div class="pp-care-item"><b>性格禁忌</b>${escapeHtml(pp.personality)}</div>
-              <div class="pp-care-item"><b>日常照护</b>${escapeHtml(pp.careNote)}</div>
-              <div class="pp-care-item"><b>常驻医院</b>${escapeHtml(pp.vetHospital)}</div>
+              <div class="pp-care-item"><b>饮食</b>${escapeHtml(pp.diet)}</div>
+              <div class="pp-care-item"><b>习性</b>${escapeHtml(pp.personality)}</div>
+              <div class="pp-care-item"><b>照护</b>${escapeHtml(pp.careNote)}</div>
+              <div class="pp-care-item"><b>医院</b>${escapeHtml(pp.vetHospital)}</div>
             </div>
 
             <div class="pp-section">
               <div class="pp-sec-head">
-                <strong>🏥 跨院就医与疫苗档案 (${allHealthLogs.length})</strong>
-                <button style="font-size:11px;font-weight:700;color:#111;" data-action="shoot-vaccine-for-cat" data-cat-id="${cat.id}" type="button">+ 记一条</button>
+                <strong>健康记录</strong>
+                <button style="font-size:11.5px;font-weight:700;color:#111;" data-action="shoot-vaccine-for-cat" data-cat-id="${cat.id}" type="button">+ 添加</button>
               </div>
-              ${allHealthLogs.length === 0 ? '<div style="font-size:12px;color:var(--ink-3);">记录时选择「🏥 就医/疫苗」即自动归档至此</div>' : allHealthLogs.map((v) => `
+              ${allHealthLogs.length === 0 ? '<div style="font-size:12px;color:var(--ink-3);">暂无记录</div>' : allHealthLogs.map((v) => `
                 <div class="pp-vac-row">
                   <div class="pp-vac-left">
-                    <strong>${escapeHtml(v.title)}</strong>
+                    <strong>${escapeHtml(cleanMilestoneText(v.title))}</strong>
                     <span>${escapeHtml(v.detail)}</span>
                   </div>
                   <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
@@ -1234,8 +1208,8 @@
       </div>
 
       <div class="sticky-actions">
-        <button class="btn-soft" data-action="open-handoff-card" data-cat-id="${cat.id}" type="button">生成交接长图</button>
-        <button class="btn-black" data-action="share-passport-wx" data-cat-id="${cat.id}" type="button">发给宠托师 / 医生</button>
+        <button class="btn-soft" data-action="open-handoff-card" data-cat-id="${cat.id}" type="button">生成照护卡</button>
+        <button class="btn-black" data-action="share-passport-wx" data-cat-id="${cat.id}" type="button">微信分享</button>
       </div>
       ${!forBoard ? renderGlobalOverlays() : ''}
     `;
@@ -1329,7 +1303,7 @@
             <div class="ph-av">${escapeHtml(me.avatarText)}</div>
             <div class="ph-info">
               <h2>${escapeHtml(me.nickname)}</h2>
-              <p>MOWO 号：${escapeHtml(me.mowoId)} · IP 属地${escapeHtml(me.city)}</p>
+              <p>MOWO 号：${escapeHtml(me.mowoId)} · ${escapeHtml(me.city)}</p>
             </div>
           </div>
 
@@ -1337,26 +1311,25 @@
 
           <div class="ph-stats">
             <div class="ph-stat"><strong>${dataState.followedAuthorIds.length}</strong><span>关注</span></div>
-            <div class="ph-stat"><strong>${dataState.followedCatIds.length}</strong><span>追更的猫</span></div>
+            <div class="ph-stat"><strong>${dataState.followedCatIds.length}</strong><span>追更</span></div>
             <div class="ph-stat"><strong>86</strong><span>粉丝</span></div>
             <div class="ph-stat"><strong>${likes}</strong><span>获赞与收藏</span></div>
           </div>
 
-          <!-- 顶部基本信息内嵌：已有猫咪区域（清晰展示养了多少只猫，点猫进入对应猫卡与档案） -->
           <div class="my-cats-box">
             <div class="mcb-head">
-              <strong>我的猫咪 <span class="mcb-count-pill">${ownedCats.length}只</span></strong>
-              <button style="font-size:11px;color:var(--ink-3);font-weight:600;" data-jump="dex-cards" type="button">全部猫卡 (${dataState.cats.length}) ›</button>
+              <strong>我的猫咪 <span class="mcb-count-pill">${ownedCats.length}</span></strong>
+              <button style="font-size:11px;color:var(--ink-3);font-weight:600;" data-jump="dex-cards" type="button">全部猫卡 ›</button>
             </div>
             <div class="mcb-scroll">
               ${ownedCats.map((c) => {
-                const age = c.birthDate ? calcCatAgeLabel(c.birthDate) : '自家主子';
+                const age = c.birthDate ? calcCatAgeLabel(c.birthDate) : '';
                 return `
                   <button class="mcb-cat-item" data-action="open-cat" data-cat-id="${c.id}" type="button">
                     <img src="${escapeHtml(c.cover)}" alt="${escapeHtml(c.name)}" />
                     <div class="mcb-cat-meta">
                       <strong>${escapeHtml(c.name)}</strong>
-                      <span>${escapeHtml(getBreed(c.breedId).name.replace('中华田园', ''))} · ${escapeHtml(age)}</span>
+                      <span>${escapeHtml(getBreed(c.breedId).name.replace('中华田园', ''))}${age ? ` · ${escapeHtml(age)}` : ''}</span>
                     </div>
                   </button>
                 `;
@@ -1372,7 +1345,7 @@
         </div>
 
         ${ui.profileSubTab === 'posts' ? `
-          ${myPublicPosts.length === 0 ? '<div class="empty-min">还没有公开发布的猫记（私密记录已归档在「相册」）</div>' : `
+          ${myPublicPosts.length === 0 ? '<div class="empty-min">暂无笔记</div>' : `
             <div class="xhs-grid">
               ${myPublicPosts.map((rec, idx) => `
                 <article class="xhs-card" data-action="open-post" data-record-id="${rec.id}">
@@ -1387,7 +1360,7 @@
           `}
         ` : `
           <div class="xhs-grid">
-            ${collects.length === 0 ? '<div class="empty-min" style="grid-column:1/-1;">还没有收藏的猫咪笔记</div>' : collects.map((rec) => `
+            ${collects.length === 0 ? '<div class="empty-min" style="grid-column:1/-1;">暂无收藏</div>' : collects.map((rec) => `
               <article class="xhs-card" data-action="open-post" data-record-id="${rec.id}">
                 <div class="xhs-img-box sq"><img src="${escapeHtml(rec.image)}" alt="收藏" /></div>
                 <div class="xhs-title">${escapeHtml(rec.title || rec.body)}</div>
@@ -1402,7 +1375,7 @@
     `;
   }
 
-  // ===== 他人主页（同样以「人」为主 + 顶部展示 TA 养的猫咪区域 + TA 的公开笔记） =====
+  // ===== 他人主页 =====
   function renderAuthorProfileScreen(authorId, forBoard = false) {
     if (authorId === window.CAT_DATA.currentUser.id) return renderProfileScreen(forBoard);
     const author = AUTHOR_PROFILES[authorId] || {
@@ -1429,7 +1402,7 @@
             <div class="ph-av" style="background:${author.color};">${escapeHtml(author.avatarText)}</div>
             <div class="ph-info">
               <h2>${escapeHtml(author.nickname)}</h2>
-              <p>IP 属地${escapeHtml(author.city)} · 养猫创作人</p>
+              <p>${escapeHtml(author.city)}</p>
             </div>
           </div>
 
@@ -1438,15 +1411,14 @@
           <div class="ph-stats">
             <div class="ph-stat"><strong>${author.fans}</strong><span>粉丝</span></div>
             <div class="ph-stat"><strong>${totalLikes}</strong><span>获赞与收藏</span></div>
-            <div class="ph-stat"><strong>${authorCats.length}</strong><span>养猫数</span></div>
+            <div class="ph-stat"><strong>${authorCats.length}</strong><span>猫咪</span></div>
           </div>
 
-          <div class="my-cats-box">
-            <div class="mcb-head">
-              <strong>TA 的猫咪 <span class="mcb-count-pill">${authorCats.length}只</span></strong>
-              <span>${authorCats.length ? '点猫可看猫卡或追更' : '云吸猫创作者'}</span>
-            </div>
-            ${authorCats.length ? `
+          ${authorCats.length ? `
+            <div class="my-cats-box">
+              <div class="mcb-head">
+                <strong>TA 的猫咪 <span class="mcb-count-pill">${authorCats.length}</span></strong>
+              </div>
               <div class="mcb-scroll">
                 ${authorCats.map((c) => `
                   <button class="mcb-cat-item" data-action="open-cat" data-cat-id="${c.id}" type="button">
@@ -1458,12 +1430,12 @@
                   </button>
                 `).join('')}
               </div>
-            ` : '<div style="font-size:11.5px;color:var(--ink-3);">暂未公开绑定自家猫咪档案</div>'}
-          </div>
+            </div>
+          ` : ''}
         </div>
 
         <div class="sub-filter-line" style="border-bottom:1px solid var(--line);margin-bottom:8px;padding-top:10px;">
-          <button class="active" type="button">TA 的笔记 ${authorPosts.length}</button>
+          <button class="active" type="button">笔记 ${authorPosts.length}</button>
         </div>
 
         <div class="xhs-grid">
@@ -1532,19 +1504,19 @@
             <div class="overlay-mask" data-action="close-modal">
               <form class="sheet-white" data-action="save-edit-story" data-record-id="${rec.id}" data-stop="1">
                 <div class="sheet-bar"></div>
-                <strong style="font-size:15px;display:block;margin-bottom:12px;">编辑这条猫咪记录</strong>
-                <div class="sheet-field"><label>标题（选填）</label><input class="sheet-input" name="title" value="${escapeHtml(rec.title || '')}" /></div>
-                <div class="sheet-field"><label>拍摄日期</label><input class="sheet-input" name="date" type="date" value="${escapeHtml(rec.date)}" /></div>
+                <strong style="font-size:15px;display:block;margin-bottom:12px;">编辑记录</strong>
+                <div class="sheet-field"><label>标题</label><input class="sheet-input" name="title" value="${escapeHtml(rec.title || '')}" /></div>
+                <div class="sheet-field"><label>日期</label><input class="sheet-input" name="date" type="date" value="${escapeHtml(rec.date)}" /></div>
                 <div class="sheet-field">
-                  <label>时刻印记（选「🏥 就医/疫苗」自动同步进护照）</label>
+                  <label>记录类型</label>
                   <select class="sheet-input" name="milestone">
-                    ${RECORD_TYPES.map((m) => `<option value="${escapeHtml(m === '日常记录' ? '' : m)}" ${(rec.milestone || '') === (m === '日常记录' ? '' : m) ? 'selected' : ''}>${escapeHtml(m)}</option>`).join('')}
+                    ${RECORD_TYPES.map((m) => `<option value="${escapeHtml(m === '日常' ? '' : m)}" ${cleanMilestoneText(rec.milestone || '') === (m === '日常' ? '' : m) ? 'selected' : ''}>${escapeHtml(m)}</option>`).join('')}
                   </select>
                 </div>
-                <div class="sheet-field"><label>正文内容</label><textarea class="sheet-input" name="body" rows="3">${escapeHtml(rec.body || '')}</textarea></div>
+                <div class="sheet-field"><label>内容</label><textarea class="sheet-input" name="body" rows="3">${escapeHtml(rec.body || '')}</textarea></div>
                 <div style="display:flex;gap:8px;margin-top:12px;">
                   <button class="btn-soft" data-action="close-modal-btn" type="button">取消</button>
-                  <button class="btn-black" type="submit">保存更新</button>
+                  <button class="btn-black" type="submit">保存</button>
                 </div>
               </form>
             </div>
@@ -1560,15 +1532,15 @@
             <div class="overlay-mask" data-action="close-modal">
               <form class="sheet-white" data-action="save-edit-passport" data-cat-id="${cat.id}" data-stop="1">
                 <div class="sheet-bar"></div>
-                <strong style="font-size:15px;display:block;margin-bottom:12px;">编辑「${escapeHtml(cat.name)}」护照信息</strong>
-                <div class="sheet-field"><label>当前体重</label><input class="sheet-input" name="weight" value="${escapeHtml(pp.weight)}" /></div>
-                <div class="sheet-field"><label>饮食习惯</label><input class="sheet-input" name="diet" value="${escapeHtml(pp.diet)}" /></div>
-                <div class="sheet-field"><label>性格与禁忌</label><input class="sheet-input" name="personality" value="${escapeHtml(pp.personality)}" /></div>
-                <div class="sheet-field"><label>日常照护</label><input class="sheet-input" name="careNote" value="${escapeHtml(pp.careNote)}" /></div>
-                <div class="sheet-field"><label>常驻医院</label><input class="sheet-input" name="vetHospital" value="${escapeHtml(pp.vetHospital)}" /></div>
+                <strong style="font-size:15px;display:block;margin-bottom:12px;">编辑护照</strong>
+                <div class="sheet-field"><label>体重</label><input class="sheet-input" name="weight" value="${escapeHtml(pp.weight)}" /></div>
+                <div class="sheet-field"><label>饮食</label><input class="sheet-input" name="diet" value="${escapeHtml(pp.diet)}" /></div>
+                <div class="sheet-field"><label>习性</label><input class="sheet-input" name="personality" value="${escapeHtml(pp.personality)}" /></div>
+                <div class="sheet-field"><label>照护</label><input class="sheet-input" name="careNote" value="${escapeHtml(pp.careNote)}" /></div>
+                <div class="sheet-field"><label>医院</label><input class="sheet-input" name="vetHospital" value="${escapeHtml(pp.vetHospital)}" /></div>
                 <div style="display:flex;gap:8px;margin-top:12px;">
                   <button class="btn-soft" data-action="close-modal-btn" type="button">取消</button>
-                  <button class="btn-black" type="submit">保存护照</button>
+                  <button class="btn-black" type="submit">保存</button>
                 </div>
               </form>
             </div>
@@ -1583,31 +1555,29 @@
           html += `
             <div class="overlay-mask center" data-action="close-modal">
               <div class="modal-white" data-stop="1" style="text-align:left;">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                  <span style="font-size:11px;font-weight:800;letter-spacing:0.8px;color:var(--ink-3);">上门喂猫 / 寄养交接长图</span>
-                  <span style="font-size:10.5px;color:#16A34A;font-weight:700;">已隐去精确地址</span>
-                </div>
+                <strong style="font-size:14px;display:block;margin-bottom:8px;">照护卡</strong>
                 <div class="wx-card-mock" style="margin:6px 0 12px;">
                   <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;">
                     <img src="${escapeHtml(cat.cover)}" style="width:52px;height:52px;border-radius:10px;margin:0;object-fit:cover;" alt="${escapeHtml(cat.name)}" />
                     <div>
                       <strong style="font-size:15px;">${escapeHtml(cat.name)} · ${escapeHtml(pp.weight)}</strong>
-                      <div style="font-size:11px;color:var(--ink-2);">${escapeHtml(cat.serialNo)} · ${escapeHtml(cat.gender || '家养猫')}</div>
+                      <div style="font-size:11px;color:var(--ink-2);">${escapeHtml(cat.serialNo)}</div>
                     </div>
                   </div>
-                  <div style="font-size:11.5px;line-height:1.55;color:#222;">
-                    <div><strong>🍚 饮食：</strong>${escapeHtml(pp.diet)}</div>
-                    <div><strong>⚠️ 禁忌：</strong>${escapeHtml(pp.personality)}</div>
-                    <div><strong>🏥 医院：</strong>${escapeHtml(pp.vetHospital)}</div>
+                  <div style="font-size:11.5px;line-height:1.6;color:#222;">
+                    <div><strong>饮食：</strong>${escapeHtml(pp.diet)}</div>
+                    <div><strong>习性：</strong>${escapeHtml(pp.personality)}</div>
+                    <div><strong>照护：</strong>${escapeHtml(pp.careNote)}</div>
+                    <div><strong>医院：</strong>${escapeHtml(pp.vetHospital)}</div>
                   </div>
                   <div class="mp-footer">
-                    <span>MOWO 终身猫籍护照 · 扫码制作你家猫的护照</span>
+                    <span>MOWO</span>
                     <span class="mp-qr-mock">码</span>
                   </div>
                 </div>
                 <div style="display:flex;gap:8px;">
                   <button class="btn-soft" data-action="close-modal-btn" type="button">关闭</button>
-                  <button class="btn-black" data-action="save-handoff-toast" type="button">保存发给宠托师</button>
+                  <button class="btn-black" data-action="save-handoff-toast" type="button">保存图片</button>
                 </div>
               </div>
             </div>
@@ -1622,9 +1592,9 @@
         html += `
           <div class="overlay-mask center" data-action="close-modal">
             <div class="modal-white" data-stop="1">
-              <div style="font-size:11px;font-weight:800;color:var(--ink-3);letter-spacing:1px;">时光机回忆长图 · 朋友圈/小红书直出</div>
+              <strong style="font-size:14px;display:block;margin-bottom:6px;">回忆长图</strong>
               <div class="memory-poster-card">
-                <div style="font-size:11px;font-weight:700;color:var(--ink-2);">${escapeHtml(mem.badge)}</div>
+                <div style="font-size:11px;font-weight:700;color:var(--ink-2);">${escapeHtml(cleanMilestoneText(mem.badge))}</div>
                 <strong style="display:block;font-size:15px;margin-top:3px;">${escapeHtml(mem.title)}</strong>
                 <div class="mp-pair">
                   <div class="mp-frame"><img src="${escapeHtml(s1.image)}" alt="那时" /><span>${escapeHtml(s1.date.slice(0, 10))}</span></div>
@@ -1632,13 +1602,13 @@
                 </div>
                 <div style="font-size:11.5px;color:#333;line-height:1.5;">“${escapeHtml(s2.caption)}”</div>
                 <div class="mp-footer">
-                  <span>MOWO 纯猫时光机 · 记录猫的一生故事</span>
+                  <span>MOWO</span>
                   <span class="mp-qr-mock">码</span>
                 </div>
               </div>
               <div style="display:flex;gap:8px;">
-                <button class="btn-soft" data-action="close-modal-btn" type="button">返回</button>
-                <button class="btn-black" data-action="save-memory-poster-toast" type="button">保存到手机</button>
+                <button class="btn-soft" data-action="close-modal-btn" type="button">关闭</button>
+                <button class="btn-black" data-action="save-memory-poster-toast" type="button">保存图片</button>
               </div>
             </div>
           </div>
@@ -1652,16 +1622,15 @@
             <div class="overlay-mask" data-action="close-modal">
               <div class="sheet-white" data-stop="1">
                 <div class="sheet-bar"></div>
-                <strong style="font-size:15px;">发给微信好友 / 养猫群换卡</strong>
+                <strong style="font-size:15px;">分享猫卡</strong>
                 <div class="wx-card-mock">
-                  <div style="font-size:11px;color:var(--ink-3);">MOWO 纯猫图鉴</div>
-                  <div style="font-size:13.5px;font-weight:700;margin-top:4px;">送你一张「${escapeHtml(cat.name)}」的专属猫卡（${escapeHtml(cat.serialNo)}），来换卡点亮图鉴！</div>
+                  <div style="font-size:13.5px;font-weight:700;">${escapeHtml(cat.name)} · ${escapeHtml(getBreed(cat.breedId).name.replace('中华田园', ''))}</div>
                   <img src="${escapeHtml(cat.cover)}" alt="分享" />
-                  <div style="font-size:10.5px;color:var(--ink-3);">首次记录者：${escapeHtml(cat.firstRecorder)} · 已清除 EXIF 定位</div>
+                  <div style="font-size:11px;color:var(--ink-3);">${escapeHtml(cat.serialNo)}</div>
                 </div>
                 <div style="display:flex;gap:8px;">
-                  <button class="btn-soft" data-action="save-poster" type="button">存拍立得海报</button>
-                  <button class="btn-black" data-action="send-wx-share" type="button">转发微信好友</button>
+                  <button class="btn-soft" data-action="save-poster" type="button">保存海报</button>
+                  <button class="btn-black" data-action="send-wx-share" type="button">微信好友</button>
                 </div>
               </div>
             </div>
@@ -1675,15 +1644,14 @@
         html += `
           <div class="overlay-mask center" data-action="close-modal">
             <div class="modal-white" data-stop="1">
-              <div style="font-size:12px;font-weight:700;color:var(--ink-2);">🎁 群友「${escapeHtml(g.fromFriend)}」给你发来一张猫卡</div>
+              <div style="font-size:13px;font-weight:700;color:#111;">「${escapeHtml(g.fromFriend)}」分享了一张猫卡</div>
               <div class="wx-card-mock">
                 <img src="${escapeHtml(g.cover)}" alt="${escapeHtml(g.name)}" style="margin-top:0;" />
                 <strong style="font-size:15px;">${escapeHtml(g.name)} · ${escapeHtml(getBreed(g.breedId).name)}</strong>
-                <div style="font-size:11.5px;color:var(--ink-2);margin-top:3px;">${escapeHtml(g.feature)}</div>
               </div>
               <div style="display:flex;gap:8px;">
-                <button class="btn-soft" data-action="close-modal-btn" type="button">稍后</button>
-                <button class="btn-black" data-action="accept-gift" type="button">${exists ? '已在图鉴中' : '收入图鉴并点亮品种'}</button>
+                <button class="btn-soft" data-action="close-modal-btn" type="button">关闭</button>
+                <button class="btn-black" data-action="accept-gift" type="button">${exists ? '已收下' : '收下猫卡'}</button>
               </div>
             </div>
           </div>
@@ -1696,18 +1664,16 @@
         html += `
           <div class="overlay-mask center" data-action="close-modal">
             <div class="modal-white" data-stop="1">
-              <div style="font-size:11px;font-weight:800;letter-spacing:1.2px;color:var(--ink-3);">NEW BREED UNLOCKED</div>
-              <h3 style="margin:6px 0 12px;font-size:19px;font-weight:800;">点亮新品种：${escapeHtml(breed.name)}</h3>
-              <img src="${escapeHtml(cat.cover)}" style="width:110px;height:110px;border-radius:50%;object-fit:cover;margin:0 auto 10px;box-shadow:0 8px 20px rgba(0,0,0,0.12);" alt="新品种" />
-              <p style="font-size:12.5px;color:var(--ink-2);margin:0 0 12px;">已收下 ${escapeHtml(cat.serialNo)} 专属猫卡，品种图鉴进度 +1</p>
+              <h3 style="margin:4px 0 12px;font-size:18px;font-weight:800;">点亮「${escapeHtml(breed.name.replace('中华田园', ''))}」</h3>
+              <img src="${escapeHtml(cat.cover)}" style="width:104px;height:104px;border-radius:50%;object-fit:cover;margin:0 auto 10px;" alt="新品种" />
               ${fromFriend && myOwned.length ? `
                 <div class="return-gift-bar">
-                  <div style="font-size:11.5px;font-weight:700;color:#111;">礼尚往来：回赠一张我的猫卡给「${escapeHtml(fromFriend)}」</div>
+                  <div style="font-size:11.5px;font-weight:700;color:#111;">回赠给「${escapeHtml(fromFriend)}」</div>
                   <div class="return-gift-list">
                     ${myOwned.map((mc) => `
                       <button class="rg-chip" data-action="send-return-gift" data-cat-name="${escapeHtml(mc.name)}" data-friend="${escapeHtml(fromFriend)}" type="button">
                         <img src="${escapeHtml(mc.cover)}" alt="${escapeHtml(mc.name)}" />
-                        <span>回赠 ${escapeHtml(mc.name)}</span>
+                        <span>${escapeHtml(mc.name)}</span>
                       </button>
                     `).join('')}
                   </div>
@@ -1715,7 +1681,7 @@
               ` : ''}
               <div style="display:flex;gap:8px;margin-top:14px;">
                 <button class="btn-soft" data-action="close-modal-btn" type="button">好的</button>
-                <button class="btn-black" data-action="go-breeds" type="button">看品种图鉴</button>
+                <button class="btn-black" data-action="go-breeds" type="button">查看图鉴</button>
               </div>
             </div>
           </div>
@@ -1727,12 +1693,11 @@
           <div class="overlay-mask" data-action="close-modal">
             <div class="sheet-white" data-stop="1">
               <div class="sheet-bar"></div>
-              <strong style="font-size:15px;">家庭共创相册</strong>
-              <p style="font-size:12px;color:var(--ink-3);margin:4px 0 12px;">邀请伴侣或家人加入，共同记录同一只自家猫咪的成长故事线</p>
+              <strong style="font-size:15px;display:block;margin-bottom:10px;">共享成员</strong>
               ${dataState.familyMembers.map((m) => `
                 <div class="drawer-row"><span>${escapeHtml(m.nickname)}</span><small>${escapeHtml(m.role)}</small></div>
               `).join('')}
-              <button class="btn-black" data-action="invite-family" type="button" style="width:100%;margin-top:14px;">通过微信邀请家人</button>
+              <button class="btn-black" data-action="invite-family" type="button" style="width:100%;margin-top:14px;">邀请家人</button>
             </div>
           </div>
         `;
@@ -1744,13 +1709,13 @@
           <div class="overlay-mask" data-action="close-modal">
             <div class="sheet-white" data-stop="1">
               <div class="sheet-bar"></div>
-              <strong style="font-size:15px;display:block;margin-bottom:8px;">相册、共享与测试</strong>
-              <div class="drawer-row"><span>☁️ 云相册空间</span><small>${usedMb} MB / 500 MB</small></div>
-              <button class="drawer-row" data-action="open-family" type="button"><span>👨‍👩‍👧 家庭共创相册</span><small>${dataState.familyMembers.length} 人 ›</small></button>
-              <button class="drawer-row" data-action="open-exchange-logs" type="button"><span>🃏 好友猫卡互换记录</span><small>${dataState.exchangeLogs.length} 条 ›</small></button>
-              <button class="drawer-row" data-action="export-all" type="button"><span>📦 导出全部原图与护照</span><small>数据永不绑架 ›</small></button>
-              <button class="drawer-row" data-action="mobile-sim-gift" type="button"><span>🎁 模拟收到群友猫卡</span><small>手机端体验换卡 ›</small></button>
-              <button class="drawer-row" data-action="mobile-reset-demo" type="button"><span>🔄 重置全部演示数据</span><small>恢复初始状态 ›</small></button>
+              <strong style="font-size:15px;display:block;margin-bottom:8px;">更多</strong>
+              <div class="drawer-row"><span>云相册空间</span><small>${usedMb} MB / 500 MB</small></div>
+              <button class="drawer-row" data-action="open-family" type="button"><span>家庭共享</span><small>${dataState.familyMembers.length} 人 ›</small></button>
+              <button class="drawer-row" data-action="open-exchange-logs" type="button"><span>换卡记录</span><small>${dataState.exchangeLogs.length} 条 ›</small></button>
+              <button class="drawer-row" data-action="export-all" type="button"><span>导出原图与护照</span><small>›</small></button>
+              <button class="drawer-row" data-action="mobile-sim-gift" type="button"><span>收到好友猫卡</span><small>›</small></button>
+              <button class="drawer-row" data-action="mobile-reset-demo" type="button"><span>重置数据</span><small>›</small></button>
             </div>
           </div>
         `;
@@ -1761,11 +1726,11 @@
           <div class="overlay-mask" data-action="close-modal">
             <div class="sheet-white" data-stop="1">
               <div class="sheet-bar"></div>
-              <strong style="font-size:15px;display:block;margin-bottom:8px;">好友猫卡互换记录 (${dataState.exchangeLogs.length})</strong>
+              <strong style="font-size:15px;display:block;margin-bottom:8px;">换卡记录</strong>
               ${dataState.exchangeLogs.map((ex) => `
                 <div class="drawer-row">
-                  <span>🃏 ${escapeHtml(ex.catName)}（${escapeHtml(ex.serialNo)}）· ${escapeHtml(ex.friend)}</span>
-                  <small>${escapeHtml(ex.direction || '互换')} · ${escapeHtml(ex.date)}</small>
+                  <span>${escapeHtml(ex.catName)} · ${escapeHtml(ex.friend)}</span>
+                  <small>${escapeHtml(ex.date)}</small>
                 </div>
               `).join('')}
               <button class="btn-soft" data-action="close-modal-btn" type="button" style="width:100%;margin-top:12px;">关闭</button>
@@ -1817,24 +1782,23 @@
       ai: buildAiForPhoto(false, 'orange')
     };
     const screens = [
-      { label: '1. Step 1 · 全屏拍猫（只管取景）', html: renderCameraFullScreen(true) },
-      { label: '2. Step 2 · 小红书式纯白发布页', html: renderComposeScreen({ forBoard: true, mockCompose }) },
-      { label: '3. 猫记 · 无边框纯白小红书流', html: renderFeedScreen(true) },
-      { label: '4. 相册 · 自动归纳单猫故事线', html: (() => { ui.albumCatId = 'cat_1'; ui.albumView = 'story'; return renderAlbumScreen(true, false); })() },
-      { label: '5. 图鉴 · 自家猫档 vs 集卡册分层', html: (() => { ui.dexSubTab = 'cards'; ui.cardFilter = 'all'; return renderDexScreen(true); })() },
-      { label: '6. 终身猫籍护照（跨院就医与交接）', html: renderCatPassportScreen('cat_1', true) },
-      { label: '7. 图鉴 · 30 种纯猫圆徽章墙', html: (() => { ui.dexSubTab = 'breeds'; return renderDexScreen(true); })() },
-      { label: '8. 我的 · 人本主页 + 我的猫咪区', html: renderProfileScreen(true) }
+      { label: '1. 拍猫', html: renderCameraFullScreen(true) },
+      { label: '2. 记录', html: renderComposeScreen({ forBoard: true, mockCompose }) },
+      { label: '3. 猫记', html: renderFeedScreen(true) },
+      { label: '4. 相册', html: (() => { ui.albumCatId = 'cat_1'; ui.albumView = 'story'; return renderAlbumScreen(true, false); })() },
+      { label: '5. 图鉴 · 猫卡', html: (() => { ui.dexSubTab = 'cards'; ui.cardFilter = 'all'; return renderDexScreen(true); })() },
+      { label: '6. 猫咪护照', html: renderCatPassportScreen('cat_1', true) },
+      { label: '7. 图鉴 · 品种', html: (() => { ui.dexSubTab = 'breeds'; return renderDexScreen(true); })() },
+      { label: '8. 我的', html: renderProfileScreen(true) }
     ];
     Object.assign(ui, snap);
 
     return `
       <div class="board-intro">
         <div>
-          <h2>MOWO · 记录驱动全链路 MVP（5 个 2 字菜单 · 8 屏总画板）</h2>
-          <p>猫记 · 相册 · [拍猫] · 图鉴 · 我的 —— 拍摄、发帖、猫卡分步解耦，每步只核心做一件事。</p>
+          <h2>MOWO</h2>
         </div>
-        <button class="ctrl-pill dark" data-action="back-interactive" type="button">返回交互体验</button>
+        <button class="ctrl-pill dark" data-action="back-interactive" type="button">返回体验</button>
       </div>
       <div class="board-grid">
         ${screens.map((s) => `
@@ -2070,7 +2034,7 @@
         }
         render();
         const cat = getCat(cid);
-        showToast(`已直接关联「${cat ? cat.name : '已有猫咪'}」，避免重复建卡`);
+        showToast(`已关联「${cat ? cat.name : '猫咪'}」`);
         break;
       }
       case 'confirm-mint-card': {
@@ -2110,7 +2074,7 @@
           saveState();
           if (!litBefore) ui.modal = { type: 'unlocked', payload: { breed, cat: newCat, fromFriend: null } };
           render();
-          if (litBefore) showToast(`已生成「${name}」猫卡并自动关联到当前笔记`);
+          if (litBefore) showToast(`已生成「${name}」猫卡`);
         } else if (ctx.source === 'post') {
           const rec = getRecord(ctx.recordId);
           if (rec) {
@@ -2121,7 +2085,7 @@
           saveState();
           if (!litBefore) ui.modal = { type: 'unlocked', payload: { breed, cat: newCat, fromFriend: null } };
           render();
-          if (litBefore) showToast(`已生成「${name}」猫卡并归入它的故事线`);
+          if (litBefore) showToast(`已生成「${name}」猫卡`);
         } else {
           ui.mintContext = null;
           saveState();
@@ -2136,7 +2100,7 @@
       case 'submit-record': {
         const c = ui.compose;
         const me = window.CAT_DATA.currentUser;
-        const ms = c.milestone === '日常记录' ? '' : c.milestone;
+        const ms = (c.milestone === '日常' || c.milestone === '日常记录') ? '' : c.milestone;
         const firstCat = c.catIds[0] ? getCat(c.catIds[0]) : null;
         const title = c.title.trim();
         const body = c.body.trim() || title || (firstCat ? `记录了${firstCat.name}此刻的故事` : '分享一条养猫日常记录');
@@ -2171,15 +2135,12 @@
           ui.activeTab = 'feed';
           ui.viewStack = [{ name: 'post-detail', params: { recordId: newRec.id } }];
           render();
-          showToast(
-            ms === '🏥 就医/疫苗' ? '已发布并同步归档至故事线与猫咪护照 🛂' :
-            c.catIds.length ? '笔记已发布，并自动归纳进猫咪故事线 ✨' : '猫咪笔记发布成功'
-          );
+          showToast('已发布');
         } else {
           ui.albumCatId = c.catIds.length === 1 ? c.catIds[0] : 'all';
           ui.albumView = 'story';
           switchTab('album');
-          showToast(ms === '🏥 就医/疫苗' ? '已私密存入故事线，并归档至猫咪护照 🛂' : '已私密存入猫咪故事线');
+          showToast('已保存');
         }
         break;
       }
@@ -2395,7 +2356,7 @@
         showToast('已呼起微信发送猫咪护照给宠托师 / 医生');
         break;
       case 'shoot-vaccine-for-cat':
-        openComposeWithMedia([getCurrentPreset().image], 'photo', false, [target.dataset.catId], '🏥 就医/疫苗');
+        openComposeWithMedia([getCurrentPreset().image], 'photo', false, [target.dataset.catId], '就医/疫苗');
         break;
       case 'open-breed':
         pushView('breed-detail', { breedId: target.dataset.breedId });
@@ -2411,7 +2372,7 @@
         switchTab('album');
         break;
       case 'shoot-for-cat':
-        openComposeWithMedia([getCurrentPreset().image], 'photo', false, [target.dataset.catId], '日常记录');
+        openComposeWithMedia([getCurrentPreset().image], 'photo', false, [target.dataset.catId], '日常');
         break;
       case 'shoot-for-breed': {
         const bid = target.dataset.breedId;

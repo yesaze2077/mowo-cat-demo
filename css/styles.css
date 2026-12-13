@@ -1455,27 +1455,23 @@ img { display: block; max-width: 100%; }
 .passport-entry-pill {
   width: 100%;
   margin-top: 12px;
-  padding: 11px 14px;
-  border-radius: 14px;
+  padding: 12px 14px;
+  border-radius: 13px;
   background: #16181A;
   color: #F6F3EB;
   display: flex;
   align-items: center;
   justify-content: space-between;
   text-align: left;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
 }
 .passport-entry-pill strong {
-  display: block;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 700;
-  letter-spacing: 0.3px;
+  letter-spacing: 0.2px;
 }
 .passport-entry-pill span {
-  display: block;
-  font-size: 11px;
-  color: rgba(246, 243, 235, 0.65);
-  margin-top: 2px;
+  font-size: 13px;
+  color: rgba(246, 243, 235, 0.72);
 }
 
 .passport-page {

@@ -630,7 +630,7 @@ window.CAT_DATA = {
       image: './assets/cat-orange.jpg',
       images: ['./assets/cat-orange.jpg'],
       date: '2026-11-01',
-      note: '年度体检和驱虫打卡！体重稳稳停在 5.8kg，医生夸牙齿和毛色都很健康，疫苗本已拍照同步进猫咪护照。',
+      note: '年度体检和驱虫打卡，体重稳稳停在 5.8kg，牙齿和毛色都很健康。',
       milestone: '🏥 疫苗/体检',
       tags: ['里程碑'],
       uploader: '椰子冻',
@@ -697,9 +697,9 @@ window.CAT_DATA = {
       id: 'mem_1',
       catId: 'cat_1',
       triggerType: '里程碑回响',
-      badge: '✦ 到家 2 周年回忆',
+      badge: '到家 2 周年',
       title: '从巴掌大橘团，长成窗台 12 斤面包',
-      subtitle: '2024.11.18 → 2026.12 · 精选 3 个高光片段',
+      subtitle: '2024.11 — 2026.12',
       cover: './assets/cat-orange.jpg',
       slides: [
         {
@@ -729,9 +729,9 @@ window.CAT_DATA = {
       id: 'mem_2',
       catId: 'cat_2',
       triggerType: '去年此时 · 初冬',
-      badge: '❄️ 暖冬特辑',
-      title: '降温时最爱钻毛毯的小仙女们',
-      subtitle: '入冬以来的 2 段温暖瞬间',
+      badge: '暖冬记忆',
+      title: '降温时最爱钻毛毯的小猫',
+      subtitle: '2026 初冬',
       cover: './assets/cat-ragdoll.jpg',
       slides: [
         {
@@ -754,9 +754,9 @@ window.CAT_DATA = {
       id: 'mem_3',
       catId: 'all',
       triggerType: '节日纪念',
-      badge: '🎄 即将迎来圣诞 · 去年回忆',
-      title: '去年圣诞夜的猫爪拆礼物现场',
-      subtitle: '2025年12月25日 · 节日限定回忆',
+      badge: '圣诞回忆',
+      title: '去年圣诞夜的拆礼物现场',
+      subtitle: '2025.12.25',
       cover: './assets/cat-tuxedo.jpg',
       slides: [
         {
@@ -786,7 +786,7 @@ window.CAT_DATA = {
     {
       id: 'post_1',
       title: '下午四点的窗台黄金光，阿橘准时进入烘培面包模式',
-      body: '每天只要太阳斜照进客厅，这位2岁3个月的大橘就会自己跳上窗台揣起手手。以前照片全混在手机相册里找不着，现在发完日记直接自动存进阿橘相册，翻起来太治愈了！',
+      body: '每天只要太阳斜照进客厅，这位两岁的大橘就会自己跳上窗台揣起手手，晒得暖烘烘的。',
       image: './assets/cat-orange.jpg',
       catId: 'cat_1',
       authorId: 'u_me',
@@ -831,7 +831,7 @@ window.CAT_DATA = {
     {
       id: 'post_3',
       title: '深秋梧桐树影下偶遇的幸运三花，拍照还会歪头杀',
-      body: '下班路过小公园又见到它了，左耳有剪耳说明已经绝育啦。用拍猫功能顺手扫了一下，居然点亮了三花猫图鉴！位置信息已自动抹除，只分享它的可爱瞬间。',
+      body: '下班路过小公园又见到它了，左耳有剪耳说明已经绝育啦，冲着镜头歪头特别亲人。',
       image: './assets/cat-calico.jpg',
       catId: 'cat_3',
       authorId: 'u_me',
@@ -895,7 +895,7 @@ window.CAT_DATA = {
     {
       id: 'post_6',
       title: '新手养猫三个月总结：挑猫砂和梳毛避坑心得',
-      body: '纯粹分享一点日常心得：豆腐猫砂混一点膨润土除臭效果最好；长毛猫每天花3分钟顺毛比一周大工程轻松十倍。这篇纯经验贴不关联具体猫卡～',
+      body: '豆腐猫砂混一点膨润土除臭效果最好；长毛猫每天花 3 分钟顺毛，比攒一周再梳轻松很多。',
       image: './assets/cat-lihua.jpg',
       catId: null,
       authorId: 'u_linxi',
