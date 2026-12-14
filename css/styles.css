@@ -2197,9 +2197,9 @@ img { display: block; max-width: 100%; }
   height: 16px;
 }
 
-/* ===== 个人中心：以「人」为主体 + 顶部内嵌「我的猫咪（N只）」区域 ===== */
+/* ===== 个人中心与外部他人主页（同构小红书极简骨架 + 视角权限裁剪） ===== */
 .profile-person-card {
-  padding: 10px 18px 16px;
+  padding: 8px 16px 14px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -2207,108 +2207,247 @@ img { display: block; max-width: 100%; }
   margin: 10px 0 0;
   font-size: 12.5px;
   line-height: 1.5;
-  color: var(--ink-2);
+  color: #222;
 }
 
-.my-cats-box {
-  margin-top: 16px;
-  background: var(--bg-subtle);
-  border-radius: 16px;
-  padding: 11px 12px 12px;
-}
-
-.mcb-head {
+.ph-stats-actions {
+  margin-top: 13px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 9px;
+  gap: 8px;
 }
 
-.mcb-head strong {
-  font-size: 12px;
-  font-weight: 800;
+.ph-stats-actions .ph-stats {
+  margin-top: 0;
+  gap: 14px;
+}
+
+.ph-stats-actions .ph-stat strong {
+  font-size: 14.5px;
+}
+
+.ph-stats-actions .ph-stat span {
+  font-size: 10.5px;
+}
+
+.ph-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ph-btn-ghost {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 99px;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  background: #FFF;
   color: #111;
+  font-size: 11.5px;
+  font-weight: 700;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  justify-content: center;
+  white-space: nowrap;
 }
 
-.mcb-count-pill {
-  padding: 1px 7px;
+.ph-btn-primary {
+  height: 30px;
+  padding: 0 14px;
   border-radius: 99px;
   background: #111;
   color: #FFF;
-  font-size: 10px;
-  font-weight: 800;
+  font-size: 11.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
 }
 
-.mcb-head span {
-  font-size: 11px;
-  color: var(--ink-3);
-  font-weight: 600;
+.ph-btn-primary.following {
+  background: var(--bg-pill);
+  color: var(--ink-2);
 }
 
-.mcb-scroll {
+.ph-btn-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  background: #FFF;
+  color: #111;
+  font-size: 12.5px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+/* 宠物专属特色区：紧贴简介/统计下方的横向猫咪小圆头像条 */
+.profile-cats-strip {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(0, 0, 0, 0.05);
   display: flex;
+  align-items: center;
   gap: 8px;
   overflow-x: auto;
 }
-.mcb-scroll::-webkit-scrollbar { display: none; }
+.profile-cats-strip::-webkit-scrollbar { display: none; }
 
-.mcb-cat-item {
+.pcs-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-3);
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin-right: 2px;
+}
+
+.pcs-cat-pill {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  padding: 7px 11px 7px 7px;
-  border-radius: 12px;
-  background: #FFFFFF;
-  border: 1px solid rgba(0, 0, 0, 0.06);
-  text-align: left;
+  gap: 7px;
+  padding: 4px 10px 4px 4px;
+  border-radius: 99px;
+  background: var(--bg-subtle);
   flex-shrink: 0;
-  min-width: 138px;
-  transition: transform 0.14s;
 }
-.mcb-cat-item:active { transform: scale(0.97); }
 
-.mcb-cat-item img {
-  width: 38px;
-  height: 38px;
+.pcs-cat-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pcs-cat-main img {
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   object-fit: cover;
   flex-shrink: 0;
 }
 
-.mcb-cat-meta strong {
-  display: block;
-  font-size: 13px;
-  font-weight: 800;
+.pcs-cat-main strong {
+  font-size: 12px;
+  font-weight: 700;
   color: #111;
-}
-
-.mcb-cat-meta span {
-  display: block;
-  font-size: 10.5px;
-  color: var(--ink-3);
-  margin-top: 1px;
   white-space: nowrap;
 }
 
-.mcb-add-cat {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 0 14px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.65);
-  border: 1px dashed rgba(0, 0, 0, 0.16);
-  color: var(--ink-2);
-  font-size: 11.5px;
+.pcs-pp-link {
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: #16181A;
+  color: #F6F3EB;
+  font-size: 10px;
   font-weight: 700;
   white-space: nowrap;
-  flex-shrink: 0;
-  min-height: 52px;
 }
+
+.pcs-add-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px dashed rgba(0, 0, 0, 0.2);
+  color: var(--ink-2);
+  font-size: 15px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+/* 同构内容分栏（猫记 | 猫卡 | 收藏🔒） */
+.profile-tabs-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 6px;
+}
+
+.profile-tabs-left {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.ptab-btn {
+  position: relative;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-3);
+  padding-bottom: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.ptab-btn.active {
+  color: #111;
+  font-weight: 800;
+}
+
+.ptab-btn.active::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: -2px;
+  height: 2px;
+  border-radius: 99px;
+  background: #111;
+}
+
+.ptab-dex-badge {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-2);
+  background: var(--bg-subtle);
+  padding: 3px 9px;
+  border-radius: 99px;
+}
+
+.xhs-lock-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.52);
+  backdrop-filter: blur(4px);
+  color: #FFF;
+  font-size: 10px;
+  display: grid;
+  place-items: center;
+}
+
+.switch-pill-ui {
+  width: 38px;
+  height: 22px;
+  border-radius: 99px;
+  background: #D4D4D8;
+  position: relative;
+  transition: background 0.16s;
+  flex-shrink: 0;
+}
+.switch-pill-ui.on { background: #111; }
+.switch-pill-ui::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #FFF;
+  transition: transform 0.16s;
+}
+.switch-pill-ui.on::after { transform: translateX(16px); }
 
 /* 图鉴分区分组标题（我家主子 vs 集卡册） */
 .dex-group-head {
