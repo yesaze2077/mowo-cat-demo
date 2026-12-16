@@ -830,32 +830,33 @@
       map[ym].items.push(rec);
     });
 
-    function renderStoryMedia(rec) {
+    function renderMomentsMedia(rec) {
       const imgs = rec.images && rec.images.length ? rec.images : [rec.image];
-      if (rec.mediaType === 'collage' && imgs.length >= 3) {
-        return `
-          <button class="story-collage-3" data-action="open-lightbox" data-record-id="${rec.id}" type="button">
-            <img src="${escapeHtml(imgs[0])}" alt="图1" />
-            <img src="${escapeHtml(imgs[1])}" alt="图2" />
-            <img src="${escapeHtml(imgs[2])}" alt="图3" />
-          </button>
-        `;
-      }
-      if (rec.mediaType === 'collage' && imgs.length === 2) {
-        return `
-          <button class="story-collage-2" data-action="open-lightbox" data-record-id="${rec.id}" type="button">
-            <img src="${escapeHtml(imgs[0])}" alt="图1" />
-            <img src="${escapeHtml(imgs[1])}" alt="图2" />
-          </button>
-        `;
+      let inner = `<img src="${escapeHtml(imgs[0])}" alt="猫咪记录" />`;
+      if (imgs.length >= 3) {
+        inner = `<div class="wx-m-grid-3"><img src="${escapeHtml(imgs[0])}" alt="图1" /><img src="${escapeHtml(imgs[1])}" alt="图2" /><img src="${escapeHtml(imgs[2])}" alt="图3" /></div>`;
+      } else if (imgs.length === 2) {
+        inner = `<div class="wx-m-grid-2"><img src="${escapeHtml(imgs[0])}" alt="图1" /><img src="${escapeHtml(imgs[1])}" alt="图2" /></div>`;
       }
       return `
-        <button class="story-media-single" data-action="open-lightbox" data-record-id="${rec.id}" type="button">
-          <img src="${escapeHtml(rec.image)}" alt="猫咪记录" />
-          ${rec.mediaType === 'video' ? `<span class="video-dur-pill">▶ ${escapeHtml(rec.duration || '0:12')}</span>` : ''}
-        </button>
+        <div class="wx-m-media">
+          ${inner}
+          ${rec.mediaType === 'video' ? '<div class="wx-m-play"><span>▶</span></div>' : ''}
+          ${rec.visibility === 'private' ? '<span class="wx-m-lock">🔒</span>' : ''}
+        </div>
       `;
     }
+
+    const yearGroups = [];
+    const yearMap = {};
+    entries.forEach((rec) => {
+      const yr = (rec.date || '2026-12-10').slice(0, 4);
+      if (!yearMap[yr]) {
+        yearMap[yr] = { year: yr, items: [] };
+        yearGroups.push(yearMap[yr]);
+      }
+      yearMap[yr].items.push(rec);
+    });
 
     return `
       <div class="wx-statusbar"><span>18:08</span><span>5G 100%</span></div>
@@ -918,36 +919,56 @@
         ` : ''}
 
         ${entries.length === 0 ? '<div class="empty-min">暂无记录</div>' : ui.albumView === 'story' ? `
-          <div class="storyline-wrap">
-            ${entries.map((rec) => {
-              const relatedCats = (rec.catIds || []).map((id) => getCat(id)).filter(Boolean);
-              const primaryCat = relatedCats[0] || null;
-              const catLabel = selectedCat ? '' : relatedCats.map((c) => c.name).join(' · ');
-              const dateShort = (rec.date || '').slice(5).replace('-', '月') + '日';
-              const isMs = isSpecialMilestone(rec.milestone);
-              const isVac = isHealthMilestone(rec.milestone);
-              return `
-                <article class="story-node">
-                  <span class="story-dot ${isMs ? 'milestone' : ''}">${isMs ? '✦' : ''}</span>
-                  <div class="story-head">
-                    <span class="story-date">${escapeHtml(dateShort)}${catLabel ? ` · ${escapeHtml(catLabel)}` : ''}</span>
-                    ${isMs ? `<span class="story-ms-tag">${escapeHtml(cleanMilestoneText(rec.milestone))}</span>` : ''}
-                  </div>
-                  ${renderStoryMedia(rec)}
-                  ${rec.title ? `<div style="margin:9px 2px 0;font-size:14px;font-weight:700;color:#111;">${escapeHtml(rec.title)}</div>` : ''}
-                  ${rec.body ? `<p class="story-text" style="margin-top:${rec.title ? '4px' : '9px'};">${escapeHtml(rec.body)}</p>` : ''}
-                  <div class="story-foot">
-                    <span>${rec.visibility === 'private' ? '私密' : ''}</span>
-                    ${isVac && primaryCat
-                      ? `<button class="story-sync-link" data-action="open-passport" data-cat-id="${primaryCat.id}" type="button">猫咪护照 ›</button>`
-                      : rec.visibility === 'public'
-                        ? `<button class="story-sync-link" data-action="open-post" data-record-id="${rec.id}" type="button">♡ ${rec.likes} ›</button>`
-                        : `<button style="color:var(--ink-3);" data-action="open-edit-story" data-record-id="${rec.id}" type="button">编辑</button>`
-                    }
-                  </div>
-                </article>
-              `;
-            }).join('')}
+          <div class="wx-moments-wrap">
+            ${yearGroups.map((yg) => `
+              <div class="wx-year-head">${escapeHtml(yg.year)}年</div>
+              ${yg.items.map((rec) => {
+                const relatedCats = (rec.catIds || []).map((id) => getCat(id)).filter(Boolean);
+                const primaryCat = relatedCats[0] || null;
+                const parts = (rec.date || '2026-12-10').split('-');
+                const monthNum = parseInt(parts[1] || '12', 10);
+                const dayStr = String(parts[2] || '01').padStart(2, '0');
+                const isMs = isSpecialMilestone(rec.milestone);
+                const isVac = isHealthMilestone(rec.milestone);
+                const subLeft = !selectedCat
+                  ? relatedCats.map((c) => c.name).join(' · ')
+                  : (isMs ? cleanMilestoneText(rec.milestone) : '');
+                const imgs = rec.images && rec.images.length ? rec.images : [rec.image];
+                const excerpt = (rec.visibility === 'private' && rec.body)
+                  ? rec.body
+                  : (rec.title && rec.body && rec.title !== rec.body
+                    ? `${cleanMilestoneText(rec.title)} ${rec.body}`
+                    : cleanMilestoneText(rec.title || rec.body || ''));
+                const openAct = rec.visibility === 'public' ? 'open-post' : 'open-lightbox';
+                return `
+                  <article class="wx-moment-row">
+                    <div class="wx-m-date">
+                      <div class="wx-m-dayline">
+                        <strong class="wx-m-day">${escapeHtml(dayStr)}</strong>
+                        <span class="wx-m-month">${monthNum}月</span>
+                      </div>
+                      ${subLeft ? `<span class="wx-m-sub">${escapeHtml(subLeft)}</span>` : ''}
+                    </div>
+                    <div class="wx-m-card" data-action="${openAct}" data-record-id="${rec.id}" role="button">
+                      ${renderMomentsMedia(rec)}
+                      <div class="wx-m-text">
+                        <p class="wx-m-excerpt">${escapeHtml(excerpt)}</p>
+                        <div class="wx-m-meta">
+                          <span>
+                            ${imgs.length > 1 ? `共${imgs.length}张` : (rec.mediaType === 'video' ? (rec.duration || '0:12') : '')}
+                            ${!selectedCat && isMs ? `<span class="wx-m-ms">${imgs.length > 1 || rec.mediaType === 'video' ? ' · ' : ''}${escapeHtml(cleanMilestoneText(rec.milestone))}</span>` : ''}
+                          </span>
+                          ${isVac && primaryCat
+                            ? `<button class="wx-m-pp-btn" data-action="open-passport" data-cat-id="${primaryCat.id}" type="button">猫咪护照 ›</button>`
+                            : ''
+                          }
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                `;
+              }).join('')}
+            `).join('')}
           </div>
         ` : groups.map((g) => `
           <section>
