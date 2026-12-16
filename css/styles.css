@@ -2285,11 +2285,9 @@ img { display: block; max-width: 100%; }
   flex-shrink: 0;
 }
 
-/* 宠物专属特色区：紧贴简介/统计下方的横向猫咪小圆头像条 */
+/* 宠物专属特色区：紧贴简介/统计下方的极简扁平猫咪头像条（无嵌套模块） */
 .profile-cats-strip {
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid rgba(0, 0, 0, 0.05);
+  margin-top: 12px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -2448,6 +2446,319 @@ img { display: block; max-width: 100%; }
   transition: transform 0.16s;
 }
 .switch-pill-ui.on::after { transform: translateX(16px); }
+
+/* ===== 裂变彩蛋：猫系测试（像哪种猫 / 人猫契合度） ===== */
+.cam-top-left-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cam-glass-pill {
+  padding: 5px 11px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.34);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #FFF;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.dex-test-chip {
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: #111;
+  color: #FFF;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cat-bond-entry {
+  width: 100%;
+  margin-top: 8px;
+  padding: 11px 14px;
+  border-radius: 13px;
+  background: var(--bg-subtle);
+  color: #111;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+}
+.cat-bond-entry strong {
+  font-size: 13px;
+  font-weight: 700;
+}
+.cat-bond-entry span {
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+.ct-page {
+  padding: 10px 16px 28px;
+}
+
+.ct-mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--bg-pill);
+  padding: 3px;
+  border-radius: 12px;
+  margin-bottom: 18px;
+}
+.ct-mode-btn {
+  height: 34px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-3);
+}
+.ct-mode-btn.active {
+  background: #FFF;
+  color: #111;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.ct-upload-box {
+  width: 100%;
+  aspect-ratio: 1 / 0.88;
+  border-radius: 20px;
+  background: var(--bg-subtle);
+  border: 1.5px dashed rgba(0, 0, 0, 0.14);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  overflow: hidden;
+  position: relative;
+  margin-bottom: 16px;
+}
+.ct-upload-box.has-img {
+  border-style: solid;
+  border-color: rgba(0, 0, 0, 0.08);
+}
+.ct-upload-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ct-upload-avatar {
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  background: #111;
+  color: #FFF;
+  font-size: 26px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+.ct-upload-reselect {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 5px 11px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.62);
+  backdrop-filter: blur(6px);
+  color: #FFF;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ct-dual-frames {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.ct-frame-slot {
+  aspect-ratio: 1 / 1.12;
+  border-radius: 16px;
+  background: var(--bg-subtle);
+  border: 1px solid rgba(0, 0, 0, 0.07);
+  overflow: hidden;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.ct-frame-slot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ct-frame-tag {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 3px 8px;
+  border-radius: 99px;
+  background: rgba(17, 17, 17, 0.66);
+  backdrop-filter: blur(6px);
+  color: #FFF;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.ct-vibe-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.ct-vibe-btn {
+  height: 40px;
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 700;
+  border: 1.5px solid transparent;
+}
+.ct-vibe-btn.active {
+  background: #FFF;
+  border-color: #111;
+  color: #111;
+}
+
+.ct-cat-picker {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 16px;
+}
+.ct-cat-picker::-webkit-scrollbar { display: none; }
+
+/* 海报级结果卡片（拍立得极简杂志风，直接适合截图/保存传播） */
+.ct-poster-card {
+  background: #FCFBF8;
+  border-radius: 22px;
+  padding: 16px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.06);
+  margin-bottom: 14px;
+}
+.ct-poster-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.ct-poster-kicker {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: var(--ink-3);
+}
+.ct-poster-score {
+  font-size: 28px;
+  font-weight: 900;
+  color: #111;
+  line-height: 1;
+  letter-spacing: -0.5px;
+}
+.ct-poster-hero {
+  width: 100%;
+  aspect-ratio: 1 / 0.94;
+  border-radius: 14px;
+  overflow: hidden;
+  position: relative;
+  margin-bottom: 14px;
+  background: var(--bg-subtle);
+}
+.ct-poster-hero img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ct-selfie-pip {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 2.5px solid #FFF;
+  overflow: hidden;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22);
+}
+.ct-selfie-pip img { width: 100%; height: 100%; object-fit: cover; }
+
+.ct-poster-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.ct-poster-pair-box {
+  aspect-ratio: 1 / 1.08;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #16181A;
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+.ct-poster-pair-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ct-poster-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 900;
+  color: #111;
+}
+.ct-poster-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 10px;
+}
+.ct-poster-tags span {
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: var(--bg-pill);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+.ct-poster-quote {
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #262626;
+}
+.ct-meter-row {
+  display: grid;
+  grid-template-columns: 62px 1fr 34px;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 7px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+.ct-meter-track {
+  height: 6px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+}
+.ct-meter-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: #111;
+}
 
 /* 图鉴分区分组标题（我家主子 vs 集卡册） */
 .dex-group-head {

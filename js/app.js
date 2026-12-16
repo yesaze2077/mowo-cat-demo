@@ -205,6 +205,16 @@
     profileSubTab: 'posts', // 'posts' | 'cards' | 'collects'
     authorSubTab: 'posts', // 'posts' | 'cards'
 
+    // 裂变彩蛋：猫系测试（像哪种猫 / 人猫契合）
+    catTest: {
+      mode: 'breed', // 'breed' | 'bond'
+      step: 'input', // 'input' | 'result'
+      vibe: 'cozy', // 'cozy' | 'cool' | 'social' | 'foodie'
+      catId: 'cat_1',
+      selfie: null,
+      result: null
+    },
+
     modal: null,
     toastText: '',
     toastTimer: null
@@ -223,6 +233,25 @@
 
   const RECORD_TYPES = ['日常', '第一次', '生日/周年', '就医/疫苗', '节日'];
   const QUICK_TOPICS = ['日常', '睡姿', '干饭', '搞怪', '美照', '养猫心得', '偶遇'];
+
+  const CAT_TEST_VIBES = [
+    { id: 'cozy', label: '宅家充电', breedId: 'ragdoll', cover: './assets/cat-ragdoll.jpg', score: 95, tags: ['温柔颜控', '慢热粘人', '情绪稳定'], quote: '表面高冷，熟了之后只想黏在最信任的人身边。', meters: [['粘人度', 96], ['松弛感', 94], ['社交力', 72]] },
+    { id: 'foodie', label: '干饭第一', breedId: 'orange', cover: './assets/cat-orange.jpg', score: 97, tags: ['随和好哄', '松弛感满分', '治愈暖男'], quote: '有阳光、有好吃的，就是今天最顶级的幸福。', meters: [['松弛感', 99], ['亲和力', 96], ['干饭魂', 98]] },
+    { id: 'cool', label: '外冷内热', breedId: 'lihua', cover: './assets/cat-lihua.jpg', score: 93, tags: ['独立清醒', '外酷内暖', '直觉敏锐'], quote: '自带边界感，但认定的人会一直默默护着。', meters: [['独立值', 95], ['忠诚度', 98], ['反差萌', 91]] },
+    { id: 'social', label: '社牛显眼包', breedId: 'tuxedo', cover: './assets/cat-tuxedo.jpg', score: 96, tags: ['脑洞清奇', '自带笑点', '活力满格'], quote: '有你在的局绝不冷场，随时随地制造快乐。', meters: [['幽默感', 98], ['活跃度', 97], ['好奇心', 95]] }
+  ];
+
+  function buildBondResult(cat) {
+    const map = {
+      orange: { score: 98, title: '窗台同频搭子', quote: '一个爱晒太阳，一个爱摸肚皮，灵魂频率完全一致。', meters: [['眼神神似', 96], ['作息同频', 99], ['脾气互补', 97]] },
+      ragdoll: { score: 96, title: '双向奔赴甜度满格', quote: '温柔的人总会被温柔的小猫偏爱，互相治愈的满分配对。', meters: [['眼神神似', 95], ['亲密默契', 98], ['治愈指数', 96]] },
+      calico: { score: 94, title: '幸运限定拍档', quote: '偶尔傲娇、永远偏爱，越相处越默契的好运组合。', meters: [['眼神神似', 92], ['默契指数', 95], ['幸运加持', 97]] },
+      tuxedo: { score: 95, title: '快乐永动机组合', quote: '脑回路完美接梗，家里每天都在上演喜剧片。', meters: [['眼神神似', 94], ['脑洞同频', 98], ['快乐指数', 96]] },
+      british_silver: { score: 97, title: '安静陪伴天花板', quote: '不用多说话，窝在同一个沙发角落就刚刚好。', meters: [['眼神神似', 97], ['松弛同频', 98], ['默契指数', 96]] }
+    };
+    const preset = map[cat.breedId] || { score: 95, title: '天生一对', quote: '越看越有夫妻相，彼此都是独一无二的偏爱。', meters: [['眼神神似', 94], ['作息同频', 96], ['脾气互补', 95]] };
+    return { catId: cat.id, catName: cat.name, catCover: cat.cover, ...preset };
+  }
 
   function isHealthMilestone(m) {
     return Boolean(m && (m.includes('就医') || m.includes('疫苗') || m.includes('体检')));
@@ -426,7 +455,10 @@
           <div>
             <div class="wx-statusbar" style="color:#FFF;"><span>18:08</span><span>5G 100%</span></div>
             <div class="wx-top-row">
-              <button style="padding:5px 11px;border-radius:99px;background:rgba(0,0,0,0.34);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.22);color:#FFF;font-size:11.5px;font-weight:700;" data-action="open-real-camera" type="button">📷 真机镜头</button>
+              <div class="cam-top-left-group">
+                <button class="cam-glass-pill" data-action="open-real-camera" type="button">📷 真机镜头</button>
+                <button class="cam-glass-pill" data-action="open-cat-test" data-mode="breed" type="button">✨ 测猫系</button>
+              </div>
               ${renderCapsule(true)}
             </div>
           </div>
@@ -1021,6 +1053,7 @@
           <button class="top-nav-tab ${ui.dexSubTab === 'breeds' ? 'active' : ''}" data-action="set-dex-sub" data-val="breeds" type="button">品种</button>
         </div>
         <div class="top-right-group">
+          ${ui.dexSubTab === 'breeds' ? `<button class="dex-test-chip" data-action="open-cat-test" data-mode="breed" type="button">✨ 测猫系</button>` : ''}
           <span style="font-size:12px;font-weight:700;color:var(--ink-2);">${litCount} / ${total}</span>
           ${renderCapsule(false)}
         </div>
@@ -1111,6 +1144,10 @@
             ${isOwnerView ? `
               <button class="passport-entry-pill" data-action="open-passport" data-cat-id="${cat.id}" type="button">
                 <strong>🛂 猫咪护照</strong>
+                <span>›</span>
+              </button>
+              <button class="cat-bond-entry" data-action="open-cat-test" data-mode="bond" data-cat-id="${cat.id}" type="button">
+                <strong>✨ 测人猫契合度</strong>
                 <span>›</span>
               </button>
             ` : ''}
@@ -1923,6 +1960,153 @@
     return html;
   }
 
+  // ===== 裂变彩蛋：猫系测试（测测像哪种猫 / 人猫契合度） =====
+  function renderCatTestScreen(forBoard = false) {
+    const t = ui.catTest;
+    const me = window.CAT_DATA.currentUser;
+    const prof = dataState.profile || { nickname: me.nickname };
+    const selectableCats = dataState.cats.filter((c) => c.ownership !== 'friend');
+    const selectedCat = getCat(t.catId) || selectableCats[0] || dataState.cats[0];
+    const vibeObj = CAT_TEST_VIBES.find((v) => v.id === t.vibe) || CAT_TEST_VIBES[0];
+
+    return `
+      <div class="wx-statusbar"><span>18:08</span><span>5G 100%</span></div>
+      <div class="wx-top-row">
+        <button class="icon-btn-min" data-action="back" type="button" style="font-size:20px;">‹</button>
+        <span style="font-size:14.5px;font-weight:800;">猫系测试</span>
+        ${renderCapsule(false)}
+      </div>
+
+      <div class="phone-body">
+        <div class="ct-page">
+          <div class="ct-mode-tabs">
+            <button class="ct-mode-btn ${t.mode === 'breed' ? 'active' : ''}" data-action="set-test-mode" data-val="breed" type="button">像哪种猫</button>
+            <button class="ct-mode-btn ${t.mode === 'bond' ? 'active' : ''}" data-action="set-test-mode" data-val="bond" type="button">人猫契合</button>
+          </div>
+
+          ${t.step === 'input' ? (t.mode === 'breed' ? `
+            <button class="ct-upload-box ${t.selfie ? 'has-img' : ''}" data-action="pick-selfie" type="button">
+              ${t.selfie
+                ? `<img src="${escapeHtml(t.selfie)}" alt="自拍" /><span class="ct-upload-reselect">换一张</span>`
+                : `<span class="ct-upload-avatar">${escapeHtml((prof.nickname || me.avatarText).slice(0, 1))}</span><span style="font-size:13px;font-weight:700;color:#111;">上传自拍</span>`
+              }
+            </button>
+
+            <div class="ct-vibe-grid">
+              ${CAT_TEST_VIBES.map((v) => `
+                <button class="ct-vibe-btn ${t.vibe === v.id ? 'active' : ''}" data-action="set-test-vibe" data-val="${v.id}" type="button">${escapeHtml(v.label)}</button>
+              `).join('')}
+            </div>
+
+            <button class="btn-black" data-action="run-cat-test" type="button" style="width:100%;">生成猫系报告</button>
+          ` : `
+            <div class="ct-dual-frames">
+              <button class="ct-frame-slot" data-action="pick-selfie" type="button">
+                ${t.selfie
+                  ? `<img src="${escapeHtml(t.selfie)}" alt="我" />`
+                  : `<span class="ct-upload-avatar" style="width:52px;height:52px;font-size:20px;">${escapeHtml((prof.nickname || me.avatarText).slice(0, 1))}</span><span style="font-size:11.5px;font-weight:700;color:var(--ink-2);">上传自拍</span>`
+                }
+                <span class="ct-frame-tag">${escapeHtml(prof.nickname)}</span>
+              </button>
+              <div class="ct-frame-slot">
+                <img src="${escapeHtml(selectedCat.cover)}" alt="${escapeHtml(selectedCat.name)}" />
+                <span class="ct-frame-tag">${escapeHtml(selectedCat.name)}</span>
+              </div>
+            </div>
+
+            <div class="ct-cat-picker">
+              ${selectableCats.map((cat) => `
+                <button class="ccat-chip ${selectedCat.id === cat.id ? 'active' : ''}" data-action="set-test-cat" data-cat-id="${cat.id}" type="button">
+                  <img src="${escapeHtml(cat.cover)}" alt="${escapeHtml(cat.name)}" />
+                  <span>${escapeHtml(cat.name)}</span>
+                </button>
+              `).join('')}
+            </div>
+
+            <button class="btn-black" data-action="run-cat-test" type="button" style="width:100%;">测人猫契合度</button>
+          `) : (t.mode === 'breed' ? (() => {
+            const res = t.result || vibeObj;
+            const breed = getBreed(res.breedId);
+            return `
+              <div class="ct-poster-card">
+                <div class="ct-poster-top">
+                  <span class="ct-poster-kicker">MOWO · 猫系档案</span>
+                  <span class="ct-poster-score">${res.score}%</span>
+                </div>
+                <div class="ct-poster-hero">
+                  <img src="${escapeHtml(res.cover)}" alt="${escapeHtml(breed.name)}" />
+                  ${t.selfie ? `<span class="ct-selfie-pip"><img src="${escapeHtml(t.selfie)}" alt="我" /></span>` : ''}
+                </div>
+                <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;">
+                  <h3 class="ct-poster-title">${escapeHtml(breed.name.replace('中华田园', ''))}</h3>
+                  <button style="font-size:12px;font-weight:700;color:var(--ink-2);" data-action="open-breed" data-breed-id="${breed.id}" type="button">品种百科 ›</button>
+                </div>
+                <div class="ct-poster-tags">
+                  ${res.tags.map((tg) => `<span># ${escapeHtml(tg)}</span>`).join('')}
+                </div>
+                <p class="ct-poster-quote">“${escapeHtml(res.quote)}”</p>
+                ${res.meters.map(([label, val]) => `
+                  <div class="ct-meter-row">
+                    <span>${escapeHtml(label)}</span>
+                    <div class="ct-meter-track"><div class="ct-meter-fill" style="width:${val}%;"></div></div>
+                    <span style="text-align:right;color:#111;">${val}%</span>
+                  </div>
+                `).join('')}
+                <div class="mp-footer">
+                  <span>MOWO</span>
+                  <span class="mp-qr-mock">码</span>
+                </div>
+              </div>
+            `;
+          })() : (() => {
+            const res = t.result || buildBondResult(selectedCat);
+            return `
+              <div class="ct-poster-card">
+                <div class="ct-poster-top">
+                  <span class="ct-poster-kicker">${escapeHtml(prof.nickname)} × ${escapeHtml(res.catName)}</span>
+                  <span class="ct-poster-score">${res.score}%</span>
+                </div>
+                <div class="ct-poster-pair">
+                  <div class="ct-poster-pair-box">
+                    ${t.selfie
+                      ? `<img src="${escapeHtml(t.selfie)}" alt="我" />`
+                      : `<span style="color:#FFF;font-size:32px;font-weight:900;">${escapeHtml((prof.nickname || me.avatarText).slice(0, 1))}</span>`
+                    }
+                  </div>
+                  <div class="ct-poster-pair-box">
+                    <img src="${escapeHtml(res.catCover)}" alt="${escapeHtml(res.catName)}" />
+                  </div>
+                </div>
+                <h3 class="ct-poster-title">${escapeHtml(res.title)}</h3>
+                <p class="ct-poster-quote" style="margin-top:6px;">“${escapeHtml(res.quote)}”</p>
+                ${res.meters.map(([label, val]) => `
+                  <div class="ct-meter-row">
+                    <span>${escapeHtml(label)}</span>
+                    <div class="ct-meter-track"><div class="ct-meter-fill" style="width:${val}%;"></div></div>
+                    <span style="text-align:right;color:#111;">${val}%</span>
+                  </div>
+                `).join('')}
+                <div class="mp-footer">
+                  <span>MOWO</span>
+                  <span class="mp-qr-mock">码</span>
+                </div>
+              </div>
+            `;
+          })())}
+        </div>
+      </div>
+
+      ${t.step === 'result' ? `
+        <div class="sticky-actions">
+          <button class="btn-icon-pill" data-action="reset-cat-test" type="button">重测</button>
+          <button class="btn-soft" data-action="save-test-poster" type="button">保存海报</button>
+          <button class="btn-black" data-action="publish-test-to-feed" type="button">发到猫记</button>
+        </div>
+      ` : ''}
+      ${!forBoard ? renderGlobalOverlays() : ''}
+    `;
+  }
+
   // ===== 主路由 =====
   function renderActivePhone() {
     if (ui.viewStack.length > 0) {
@@ -1933,6 +2117,7 @@
       if (top.name === 'cat-detail') return renderCatDetailScreen(top.params.catId, false, !!top.params.visitorView);
       if (top.name === 'cat-passport') return renderCatPassportScreen(top.params.catId);
       if (top.name === 'breed-detail') return renderBreedDetailScreen(top.params.breedId);
+      if (top.name === 'cat-test') return renderCatTestScreen();
     }
     if (ui.activeTab === 'feed') return renderFeedScreen();
     if (ui.activeTab === 'album') return renderAlbumScreen();
@@ -2067,6 +2252,14 @@
       if (j === 'passport') {
         ui.activeTab = 'dex';
         ui.viewStack = [{ name: 'cat-passport', params: { catId: 'cat_1' } }];
+        ui.modal = null;
+        render();
+        return;
+      }
+      if (j === 'cat-test') {
+        ui.catTest.mode = 'breed';
+        ui.catTest.step = 'input';
+        ui.viewStack = [{ name: 'cat-test', params: {} }];
         ui.modal = null;
         render();
         return;
@@ -2641,6 +2834,108 @@
         break;
       }
 
+      // 裂变彩蛋：猫系测试
+      case 'open-cat-test': {
+        ui.catTest.mode = target.dataset.mode || 'breed';
+        if (target.dataset.catId) ui.catTest.catId = target.dataset.catId;
+        ui.catTest.step = 'input';
+        ui.catTest.result = null;
+        pushView('cat-test');
+        break;
+      }
+      case 'set-test-mode':
+        ui.catTest.mode = target.dataset.val;
+        ui.catTest.step = 'input';
+        ui.catTest.result = null;
+        render();
+        break;
+      case 'set-test-vibe':
+        ui.catTest.vibe = target.dataset.val;
+        render();
+        break;
+      case 'set-test-cat':
+        ui.catTest.catId = target.dataset.catId;
+        render();
+        break;
+      case 'pick-selfie': {
+        const el = document.getElementById('selfieFileInput');
+        if (el) el.click();
+        break;
+      }
+      case 'run-cat-test': {
+        if (ui.catTest.mode === 'breed') {
+          ui.catTest.result = CAT_TEST_VIBES.find((v) => v.id === ui.catTest.vibe) || CAT_TEST_VIBES[0];
+        } else {
+          const cat = getCat(ui.catTest.catId) || dataState.cats[0];
+          ui.catTest.result = buildBondResult(cat);
+        }
+        ui.catTest.step = 'result';
+        render();
+        break;
+      }
+      case 'reset-cat-test':
+        ui.catTest.step = 'input';
+        render();
+        break;
+      case 'save-test-poster':
+        showToast('海报已保存');
+        break;
+      case 'publish-test-to-feed': {
+        const t = ui.catTest;
+        const me = window.CAT_DATA.currentUser;
+        const prof = dataState.profile || { nickname: me.nickname };
+        let title = '';
+        let body = '';
+        let image = './assets/cat-ragdoll.jpg';
+        let catIds = [];
+        if (t.mode === 'breed') {
+          const res = t.result || CAT_TEST_VIBES[0];
+          const breed = getBreed(res.breedId);
+          const bName = breed.name.replace('中华田园', '');
+          title = `测出我像「${bName}」，契合度 ${res.score}%`;
+          body = `${res.quote} ${res.tags.map((tg) => '#' + tg).join(' ')}`;
+          image = res.cover;
+        } else {
+          const cat = getCat(t.catId) || dataState.cats[0];
+          const res = t.result || buildBondResult(cat);
+          title = `我和${cat.name}的人猫契合度 ${res.score}% · ${res.title}`;
+          body = res.quote;
+          image = cat.cover;
+          catIds = [cat.id];
+        }
+        const newRec = {
+          id: 'rec_' + Date.now(),
+          title,
+          body,
+          image,
+          images: [image],
+          mediaType: 'photo',
+          duration: '',
+          catIds,
+          date: formatToday(),
+          milestone: '',
+          tags: ['猫系测试'],
+          visibility: 'public',
+          authorId: me.id,
+          authorName: prof.nickname,
+          authorAvatar: (prof.nickname || me.avatarText).slice(0, 1),
+          authorColor: '#111111',
+          likes: 1,
+          liked: true,
+          collects: 0,
+          collected: false,
+          comments: [],
+          aiHintBreedId: null
+        };
+        dataState.records.unshift(newRec);
+        saveState();
+        ui.activeTab = 'feed';
+        ui.viewStack = [{ name: 'post-detail', params: { recordId: newRec.id } }];
+        render();
+        showToast('已发布到猫记');
+        break;
+      }
+
       // 我的、他人主页与抽屉
       case 'set-prof-sub':
         ui.profileSubTab = target.dataset.val;
@@ -2822,6 +3117,21 @@
     handleLocalFiles(e.target.files);
     e.target.value = '';
   });
+
+  const selfieInput = document.getElementById('selfieFileInput');
+  if (selfieInput) {
+    selfieInput.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        ui.catTest.selfie = reader.result;
+        render();
+      };
+      reader.readAsDataURL(file);
+      e.target.value = '';
+    });
+  }
 
   document.getElementById('btnModeInteractive').addEventListener('click', () => { ui.mode = 'interactive'; render(); });
   document.getElementById('btnModeBoard').addEventListener('click', () => { ui.mode = 'board'; render(); });
