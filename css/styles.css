@@ -2720,6 +2720,74 @@ img { display: block; max-width: 100%; }
 }
 .profile-cats-strip::-webkit-scrollbar { display: none; }
 
+/* 「我的」专属双列轻活动入口（测猫相 / 人猫匹配度，仅主人可见） */
+.profile-activity-row {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.pa-card {
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  transition: transform 0.14s, background 0.14s;
+}
+.pa-card:active {
+  transform: scale(0.975);
+  background: var(--bg-pill);
+}
+.pa-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.pa-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: #16181A;
+  color: #FFF;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.pa-left strong {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #111;
+  white-space: nowrap;
+}
+.pa-right {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ink-3);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ph-name-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ph-cat-badge {
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: #16181A;
+  color: #F6F3EB;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
 .pcs-label {
   font-size: 11px;
   font-weight: 700;
@@ -3183,6 +3251,445 @@ img { display: block; max-width: 100%; }
   height: 100%;
   border-radius: 99px;
   background: #111;
+}
+
+/* ===== 裂变彩蛋升级：承接页 / 猫耳前置自拍 / 左右异步双拍 / 扫描 / 记录 / 真海报 ===== */
+.ct-landing-hero {
+  background: #FCFBF8;
+  border-radius: 22px;
+  padding: 16px;
+  border: 1px solid rgba(0, 0, 0, 0.07);
+  margin-bottom: 16px;
+}
+.ct-landing-preview {
+  width: 100%;
+  aspect-ratio: 4 / 3.4;
+  border-radius: 14px;
+  overflow: hidden;
+  position: relative;
+  background: #141416;
+  margin-bottom: 14px;
+}
+.ct-landing-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ct-landing-preview-pair {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+}
+.ct-landing-preview-pair > div {
+  position: relative;
+  overflow: hidden;
+  background: #1C1C1E;
+  display: grid;
+  place-items: center;
+}
+.ct-landing-preview-pair img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ct-landing-overlay-score {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: rgba(17, 17, 17, 0.72);
+  backdrop-filter: blur(8px);
+  color: #FFF;
+  font-size: 12px;
+  font-weight: 800;
+}
+.ct-steps-trio {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.ct-step-chip {
+  background: var(--bg-subtle);
+  border-radius: 12px;
+  padding: 10px 6px;
+  text-align: center;
+}
+.ct-step-num {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #111;
+  color: #FFF;
+  font-size: 10.5px;
+  font-weight: 800;
+  margin-bottom: 5px;
+}
+.ct-step-chip span:not(.ct-step-num) {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #111;
+}
+
+/* 测猫相：全屏深色前置自拍 + 猫耳轮廓取景框 */
+.ct-cam-shell {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: #0B0B0D;
+  color: #FFF;
+  position: relative;
+  overflow: hidden;
+}
+.ct-cam-viewport {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 50% 42%, #232328 0%, #0B0B0D 82%);
+}
+.ct-live-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ct-live-video.mirror {
+  transform: scaleX(-1);
+}
+.ct-sim-avatar-bg {
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 44px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+.ct-ear-guide {
+  position: relative;
+  z-index: 2;
+  width: 232px;
+  height: 260px;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.ct-ear-guide svg {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.45));
+}
+.ct-guide-pill {
+  position: absolute;
+  top: 16px;
+  z-index: 3;
+  padding: 5px 12px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.46);
+  backdrop-filter: blur(8px);
+  color: #FFF;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.ct-cam-dock {
+  padding: 16px 24px 28px;
+  background: #0B0B0D;
+  display: grid;
+  grid-template-columns: 64px 1fr 64px;
+  align-items: center;
+  justify-items: center;
+}
+.ct-cam-side-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 11px;
+  font-weight: 700;
+}
+.ct-cam-side-circle {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+}
+
+/* 人猫匹配度：左右 3:4 异步双取景舞台 */
+.ct-bond-stage {
+  padding: 8px 14px 24px;
+}
+.ct-dual-cam-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.ct-cam-slot {
+  aspect-ratio: 3 / 4;
+  border-radius: 16px;
+  background: #141417;
+  position: relative;
+  overflow: hidden;
+  border: 2px solid transparent;
+  display: grid;
+  place-items: center;
+  color: #FFF;
+  transition: border-color 0.15s;
+}
+.ct-cam-slot.active {
+  border-color: #111;
+  box-shadow: 0 0 0 2px #FFF, 0 8px 22px rgba(0, 0, 0, 0.16);
+}
+.ct-cam-slot > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ct-slot-top {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ct-slot-badge {
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: rgba(17, 17, 17, 0.64);
+  backdrop-filter: blur(6px);
+  color: #FFF;
+  font-size: 11px;
+  font-weight: 800;
+}
+.ct-slot-retake {
+  padding: 3px 8px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.88);
+  color: #111;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+.ct-slot-placeholder {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  padding: 0 8px;
+}
+.ct-slot-placeholder span {
+  font-size: 11.5px;
+  font-weight: 700;
+  opacity: 0.82;
+}
+.ct-bond-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.ct-tool-pill {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 99px;
+  background: var(--bg-subtle);
+  color: #111;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.ct-bond-shutter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin: 6px 0 16px;
+}
+.ct-shutter-dark {
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  border: 3px solid #111;
+  padding: 4px;
+  display: grid;
+  place-items: center;
+}
+.ct-shutter-dark span {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: #111;
+}
+.btn-black.disabled {
+  background: #D4D4D8;
+  color: #FFF;
+  pointer-events: none;
+}
+
+/* 1秒扫描过渡层 */
+.ct-scan-mask {
+  position: absolute;
+  inset: 0;
+  z-index: 70;
+  background: rgba(12, 12, 14, 0.86);
+  backdrop-filter: blur(14px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  color: #FFF;
+}
+.ct-scan-box {
+  width: 156px;
+  height: 156px;
+  border-radius: 22px;
+  overflow: hidden;
+  position: relative;
+  border: 1.5px solid rgba(255, 255, 255, 0.3);
+}
+.ct-scan-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ct-scan-beam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: #FFF;
+  box-shadow: 0 0 14px 3px rgba(255, 255, 255, 0.7);
+  animation: ctScanMove 1.05s ease-in-out infinite;
+}
+@keyframes ctScanMove {
+  0% { top: 8%; }
+  50% { top: 90%; }
+  100% { top: 8%; }
+}
+
+/* 海报附加模块：主副成分、家庭地位、隐私开关 */
+.ct-sub-mix {
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+.ct-rank-bar {
+  margin: 10px 0 12px;
+  padding: 9px 11px;
+  border-radius: 11px;
+  background: var(--bg-subtle);
+}
+.ct-rank-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 700;
+  color: #111;
+  margin-bottom: 6px;
+}
+.ct-rank-track {
+  height: 6px;
+  border-radius: 99px;
+  background: #E2E2E6;
+  overflow: hidden;
+}
+.ct-rank-fill {
+  height: 100%;
+  background: #111;
+  border-radius: 99px;
+}
+.ct-result-opts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.ct-opt-row {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #111;
+}
+
+/* 测试记录列表 */
+.ct-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ct-hist-item {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--bg-subtle);
+  width: 100%;
+  text-align: left;
+}
+.ct-hist-thumb {
+  width: 52px;
+  height: 52px;
+  border-radius: 10px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+.ct-hist-main {
+  flex: 1;
+  min-width: 0;
+}
+.ct-hist-main strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #111;
+}
+.ct-hist-main span {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--ink-3);
+}
+.ct-hist-score {
+  font-size: 16px;
+  font-weight: 900;
+  color: #111;
+  flex-shrink: 0;
 }
 
 /* 图鉴分区分组标题（我家主子 vs 集卡册） */

@@ -1,5 +1,5 @@
 (function () {
-  const STORAGE_KEY = 'mowo_cat_unified_v10';
+  const STORAGE_KEY = 'mowo_cat_unified_v11';
 
   function deepClone(obj) { return JSON.parse(JSON.stringify(obj)); }
 
@@ -111,10 +111,12 @@
       profile: {
         nickname: me.nickname,
         city: me.city,
-        bio: '在日常光影里认真记录小猫的每一年 🐾'
+        bio: '在日常光影里认真记录小猫的每一年 🐾',
+        catBadge: ''
       },
       cats: deepClone(window.CAT_DATA.initialCats),
       records: buildInitialRecords(),
+      testHistory: [],
       drafts: [
         {
           id: 'dr_1',
@@ -208,14 +210,18 @@
     profileSubTab: 'posts', // 'posts' | 'cards' | 'collects'
     authorSubTab: 'posts', // 'posts' | 'cards'
 
-    // 裂变彩蛋：猫系测试（像哪种猫 / 人猫契合）
+    // 裂变彩蛋：测猫相 / 人猫匹配度（承接页 -> 实景取景 -> 扫描 -> 海报结果 -> 历史记录）
     catTest: {
       mode: 'breed', // 'breed' | 'bond'
-      step: 'input', // 'input' | 'result'
-      vibe: 'cozy', // 'cozy' | 'cool' | 'social' | 'foodie'
-      catId: 'cat_1',
-      selfie: null,
-      result: null
+      step: 'landing', // 'landing' | 'capture' | 'scanning' | 'result' | 'history'
+      facing: 'user', // 'user' | 'environment'
+      bondActiveSide: 'human', // 'human' | 'cat'
+      humanPhoto: null,
+      catPhoto: null,
+      catId: null,
+      hideFaceOnPost: false,
+      result: null,
+      runSeed: 0
     },
 
     modal: null,
@@ -240,23 +246,317 @@
   const RECORD_TYPES = ['日常', '第一次', '生日/周年', '就医/疫苗', '节日'];
   const QUICK_TOPICS = ['日常', '睡姿', '干饭', '搞怪', '美照', '养猫心得', '偶遇'];
 
-  const CAT_TEST_VIBES = [
-    { id: 'cozy', label: '宅家充电', breedId: 'ragdoll', cover: './assets/cat-ragdoll.jpg', score: 95, tags: ['温柔颜控', '慢热粘人', '情绪稳定'], quote: '表面高冷，熟了之后只想黏在最信任的人身边。', meters: [['粘人度', 96], ['松弛感', 94], ['社交力', 72]] },
-    { id: 'foodie', label: '干饭第一', breedId: 'orange', cover: './assets/cat-orange.jpg', score: 97, tags: ['随和好哄', '松弛感满分', '治愈暖男'], quote: '有阳光、有好吃的，就是今天最顶级的幸福。', meters: [['松弛感', 99], ['亲和力', 96], ['干饭魂', 98]] },
-    { id: 'cool', label: '外冷内热', breedId: 'lihua', cover: './assets/cat-lihua.jpg', score: 93, tags: ['独立清醒', '外酷内暖', '直觉敏锐'], quote: '自带边界感，但认定的人会一直默默护着。', meters: [['独立值', 95], ['忠诚度', 98], ['反差萌', 91]] },
-    { id: 'social', label: '社牛显眼包', breedId: 'tuxedo', cover: './assets/cat-tuxedo.jpg', score: 96, tags: ['脑洞清奇', '自带笑点', '活力满格'], quote: '有你在的局绝不冷场，随时随地制造快乐。', meters: [['幽默感', 98], ['活跃度', 97], ['好奇心', 95]] }
+  const CAT_TEST_PROFILES = [
+    { breedId: 'ragdoll', subMix: '82% 布偶猫 · 18% 奶牛猫', badge: '布偶猫系', cover: './assets/cat-ragdoll.jpg', score: 95, tags: ['温柔颜控', '慢热粘人', '偶尔发疯'], quote: '外表高冷仙女，熟了之后只想 24 小时贴贴。', meters: [['粘人度', 96], ['松弛感', 94], ['反差萌', 91]] },
+    { breedId: 'orange', subMix: '86% 橘猫 · 14% 英短蓝猫', badge: '橘猫系', cover: './assets/cat-orange.jpg', score: 97, tags: ['随和好哄', '松弛感满分', '干饭第一'], quote: '有阳光、有好吃的，就是今天最顶级的幸福。', meters: [['松弛感', 99], ['亲和力', 96], ['干饭魂', 98]] },
+    { breedId: 'lihua', subMix: '80% 狸花猫 · 20% 黑猫', badge: '狸花猫系', cover: './assets/cat-lihua.jpg', score: 93, tags: ['独立清醒', '外酷内暖', '直觉敏锐'], quote: '自带边界感，但认定的人会一直默默护着。', meters: [['独立值', 95], ['忠诚度', 98], ['反差萌', 92]] },
+    { breedId: 'tuxedo', subMix: '78% 奶牛猫 · 22% 暹罗猫', badge: '奶牛猫系', cover: './assets/cat-tuxedo.jpg', score: 96, tags: ['脑洞清奇', '自带笑点', '活力满格'], quote: '有你在的局绝不冷场，随时随地制造快乐。', meters: [['幽默感', 98], ['活跃度', 97], ['好奇心', 95]] },
+    { breedId: 'british_silver', subMix: '84% 银渐层 · 16% 三花猫', badge: '银渐层系', cover: './assets/cat-british.jpg', score: 94, tags: ['礼貌傲娇', '质感生活', '安静治愈'], quote: '表面淡定克制，其实内心戏超级丰富。', meters: [['优雅度', 97], ['松弛感', 93], ['亲和力', 90]] },
+    { breedId: 'calico', subMix: '81% 三花猫 · 19% 橘猫', badge: '三花猫系', cover: './assets/cat-calico.jpg', score: 96, tags: ['自带好运', '有主见', '偏爱明显'], quote: '只对喜欢的人露出软肚皮，是限量版小幸运。', meters: [['幸运值', 98], ['主见度', 94], ['甜度', 95]] }
   ];
 
-  function buildBondResult(cat) {
-    const map = {
-      orange: { score: 98, title: '窗台同频搭子', quote: '一个爱晒太阳，一个爱摸肚皮，灵魂频率完全一致。', meters: [['眼神神似', 96], ['作息同频', 99], ['脾气互补', 97]] },
-      ragdoll: { score: 96, title: '双向奔赴甜度满格', quote: '温柔的人总会被温柔的小猫偏爱，互相治愈的满分配对。', meters: [['眼神神似', 95], ['亲密默契', 98], ['治愈指数', 96]] },
-      calico: { score: 94, title: '幸运限定拍档', quote: '偶尔傲娇、永远偏爱，越相处越默契的好运组合。', meters: [['眼神神似', 92], ['默契指数', 95], ['幸运加持', 97]] },
-      tuxedo: { score: 95, title: '快乐永动机组合', quote: '脑回路完美接梗，家里每天都在上演喜剧片。', meters: [['眼神神似', 94], ['脑洞同频', 98], ['快乐指数', 96]] },
-      british_silver: { score: 97, title: '安静陪伴天花板', quote: '不用多说话，窝在同一个沙发角落就刚刚好。', meters: [['眼神神似', 97], ['松弛同频', 98], ['默契指数', 96]] }
+  const BOND_TITLES = [
+    { title: '窗台同频搭子', catRank: 70, quote: '一个爱晒太阳，一个爱摸肚皮，灵魂频率完全一致。', meters: [['眼神神似', 96], ['作息同频', 99], ['脾气互补', 97]] },
+    { title: '双向奔赴甜度满格', catRank: 65, quote: '温柔的人总会被温柔的小猫偏爱，互相治愈的满分配对。', meters: [['眼神神似', 95], ['亲密默契', 98], ['治愈指数', 96]] },
+    { title: '快乐永动机组合', catRank: 75, quote: '脑回路完美接梗，家里每天都在上演喜剧片。', meters: [['眼神神似', 94], ['脑洞同频', 98], ['快乐指数', 96]] },
+    { title: '安静陪伴天花板', catRank: 60, quote: '不用多说话，窝在同一个沙发角落就刚刚好。', meters: [['眼神神似', 97], ['松弛同频', 98], ['默契指数', 95]] }
+  ];
+
+  const CAT_EAR_GUIDE_SVG = '<svg viewBox="0 0 240 265" fill="none"><path d="M52 104 L42 36 Q41 26 51 31 L100 66 Q120 60 140 66 L189 31 Q199 26 198 36 L188 104 C205 126 210 156 202 186 C192 224 159 248 120 248 C81 248 48 224 38 186 C30 156 35 126 52 104 Z" stroke="rgba(255,255,255,0.86)" stroke-width="2.2" stroke-dasharray="6 5" stroke-linejoin="round"/></svg>';
+  const ACTIVITY_FACE_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10L6.5 4l4 3h3l4-3L19 10c1.5 2 1.8 5 1 7.5C18.8 20 15.8 21.5 12 21.5S5.2 20 4 17.5C3.2 15 3.5 12 5 10z"/></svg>';
+  const ACTIVITY_BOND_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5s-7-4.5-8.8-8.8C2 8.7 4 5.5 7.3 5.5c2 0 3.5 1.1 4.7 2.7 1.2-1.6 2.7-2.7 4.7-2.7C20 5.5 22 8.7 20.8 11.7 19 16 12 20.5 12 20.5z"/></svg>';
+
+  let activeCameraStream = null;
+  let activeCameraFacing = null;
+
+  function stopLiveCamera() {
+    if (activeCameraStream) {
+      try { activeCameraStream.getTracks().forEach((tr) => tr.stop()); } catch (_) {}
+      activeCameraStream = null;
+      activeCameraFacing = null;
+    }
+  }
+
+  function startLiveCamera(videoEl, facing) {
+    if (!videoEl || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+    if (activeCameraStream && activeCameraFacing === facing) {
+      if (videoEl.srcObject !== activeCameraStream) {
+        videoEl.srcObject = activeCameraStream;
+        videoEl.play().catch(() => {});
+      }
+      return;
+    }
+    stopLiveCamera();
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing } }, audio: false })
+      .then((stream) => {
+        const top = ui.viewStack[ui.viewStack.length - 1];
+        if (!top || top.name !== 'cat-test' || ui.catTest.step !== 'capture') {
+          stream.getTracks().forEach((tr) => tr.stop());
+          return;
+        }
+        activeCameraStream = stream;
+        activeCameraFacing = facing;
+        const currentVideo = document.getElementById('ctLiveVideo');
+        if (currentVideo) {
+          currentVideo.srcObject = stream;
+          currentVideo.play().catch(() => {});
+        }
+      })
+      .catch(() => {
+        // 无相机权限或桌面端无摄像头时静默降级为拟真取景器
+      });
+  }
+
+  function makeFallbackAvatarDataUrl(label, bg) {
+    const cv = document.createElement('canvas');
+    cv.width = 480;
+    cv.height = 600;
+    const ctx = cv.getContext('2d');
+    const grad = ctx.createLinearGradient(0, 0, 480, 600);
+    grad.addColorStop(0, bg || '#27272A');
+    grad.addColorStop(1, '#111113');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 480, 600);
+    ctx.fillStyle = 'rgba(255,255,255,0.14)';
+    ctx.beginPath();
+    ctx.arc(240, 270, 96, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '800 84px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText((label || '我').slice(0, 1), 240, 274);
+    return cv.toDataURL('image/png');
+  }
+
+  function captureFromVideoOrFallback(mirrored, fallbackType) {
+    const vid = document.getElementById('ctLiveVideo');
+    if (vid && vid.videoWidth > 0 && vid.videoHeight > 0) {
+      const cv = document.createElement('canvas');
+      cv.width = 600;
+      cv.height = 750;
+      const ctx = cv.getContext('2d');
+      const vw = vid.videoWidth;
+      const vh = vid.videoHeight;
+      const targetRatio = cv.width / cv.height;
+      let sx = 0, sy = 0, sw = vw, sh = vh;
+      if (vw / vh > targetRatio) {
+        sw = vh * targetRatio;
+        sx = (vw - sw) / 2;
+      } else {
+        sh = vw / targetRatio;
+        sy = (vh - sh) / 2;
+      }
+      if (mirrored) {
+        ctx.translate(cv.width, 0);
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(vid, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
+      return cv.toDataURL('image/jpeg', 0.9);
+    }
+    if (fallbackType === 'cat') {
+      const preset = getCurrentPreset();
+      return preset ? preset.image : './assets/cat-orange.jpg';
+    }
+    const me = window.CAT_DATA.currentUser;
+    const prof = dataState.profile || { nickname: me.nickname };
+    return makeFallbackAvatarDataUrl(prof.nickname || me.avatarText, '#23252A');
+  }
+
+  function playCatCallSound() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(680, now);
+      osc.frequency.exponentialRampToValueAtTime(1180, now + 0.14);
+      osc.frequency.exponentialRampToValueAtTime(860, now + 0.34);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(0.18, now + 0.05);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.38);
+    } catch (_) {}
+  }
+
+  function buildBreedTestRecord(humanPhoto) {
+    const idx = ui.catTest.runSeed % CAT_TEST_PROFILES.length;
+    ui.catTest.runSeed += 1;
+    const p = CAT_TEST_PROFILES[idx];
+    const breed = getBreed(p.breedId);
+    return {
+      id: 'tst_' + Date.now(),
+      mode: 'breed',
+      date: formatToday(),
+      breedId: p.breedId,
+      breedName: breed.name.replace('中华田园', ''),
+      badge: p.badge,
+      subMix: p.subMix,
+      cover: p.cover,
+      humanPhoto: humanPhoto || null,
+      score: p.score,
+      tags: p.tags.slice(),
+      quote: p.quote,
+      meters: deepClone(p.meters)
     };
-    const preset = map[cat.breedId] || { score: 95, title: '天生一对', quote: '越看越有夫妻相，彼此都是独一无二的偏爱。', meters: [['眼神神似', 94], ['作息同频', 96], ['脾气互补', 95]] };
-    return { catId: cat.id, catName: cat.name, catCover: cat.cover, ...preset };
+  }
+
+  function buildBondTestRecord(humanPhoto, catPhoto, catId) {
+    const cat = catId ? getCat(catId) : null;
+    const idx = ui.catTest.runSeed % BOND_TITLES.length;
+    ui.catTest.runSeed += 1;
+    const tpl = BOND_TITLES[idx];
+    const score = Math.min(99, Math.max(92, 95 + ((ui.catTest.runSeed * 3) % 5)));
+    return {
+      id: 'tst_' + Date.now(),
+      mode: 'bond',
+      date: formatToday(),
+      catId: cat ? cat.id : null,
+      catName: cat ? cat.name : '小猫',
+      humanPhoto: humanPhoto || null,
+      catPhoto: catPhoto || (cat ? cat.cover : './assets/cat-orange.jpg'),
+      score,
+      title: tpl.title,
+      catRank: tpl.catRank,
+      quote: tpl.quote,
+      meters: deepClone(tpl.meters)
+    };
+  }
+
+  function loadImgForCanvas(src) {
+    return new Promise((resolve) => {
+      if (!src) { resolve(null); return; }
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+  }
+
+  function drawCoverImg(ctx, img, x, y, w, h, r) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+    ctx.clip();
+    if (img) {
+      const ir = img.width / img.height;
+      const br = w / h;
+      let sx = 0, sy = 0, sw = img.width, sh = img.height;
+      if (ir > br) { sw = img.height * br; sx = (img.width - sw) / 2; }
+      else { sh = img.width / br; sy = (img.height - sh) / 2; }
+      ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+    } else {
+      ctx.fillStyle = '#18181B';
+      ctx.fillRect(x, y, w, h);
+    }
+    ctx.restore();
+  }
+
+  async function generateTestPosterDataUrl(rec) {
+    const cv = document.createElement('canvas');
+    cv.width = 750;
+    cv.height = 1040;
+    const ctx = cv.getContext('2d');
+    const me = window.CAT_DATA.currentUser;
+    const prof = dataState.profile || { nickname: me.nickname };
+
+    ctx.fillStyle = '#FCFBF8';
+    ctx.fillRect(0, 0, 750, 1040);
+
+    ctx.fillStyle = '#9A9A9A';
+    ctx.font = '700 22px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText(rec.mode === 'breed' ? 'MOWO · 猫相档案' : `${prof.nickname} × ${rec.catName}`, 48, 72);
+
+    ctx.fillStyle = '#111111';
+    ctx.font = '900 58px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(`${rec.score}%`, 702, 82);
+    ctx.textAlign = 'left';
+
+    if (rec.mode === 'breed') {
+      const catImg = await loadImgForCanvas(rec.cover);
+      drawCoverImg(ctx, catImg, 48, 112, 654, 480, 24);
+      if (rec.humanPhoto) {
+        const hImg = await loadImgForCanvas(rec.humanPhoto);
+        if (hImg) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(636, 526, 50, 0, Math.PI * 2);
+          ctx.fillStyle = '#FFF';
+          ctx.fill();
+          ctx.restore();
+          drawCoverImg(ctx, hImg, 591, 481, 90, 90, 45);
+        }
+      }
+      ctx.fillStyle = '#111111';
+      ctx.font = '900 42px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillText(rec.breedName, 48, 652);
+      ctx.fillStyle = '#666666';
+      ctx.font = '700 24px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillText(rec.subMix || '', 48, 694);
+    } else {
+      const [hImg, cImg] = await Promise.all([loadImgForCanvas(rec.humanPhoto), loadImgForCanvas(rec.catPhoto)]);
+      drawCoverImg(ctx, hImg, 48, 112, 318, 396, 20);
+      drawCoverImg(ctx, cImg, 384, 112, 318, 396, 20);
+      ctx.fillStyle = '#111111';
+      ctx.font = '900 40px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillText(rec.title, 48, 574);
+      ctx.fillStyle = '#666666';
+      ctx.font = '700 23px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillText(`家庭地位：${rec.catName} ${rec.catRank}% · ${prof.nickname} ${100 - rec.catRank}%`, 48, 616);
+    }
+
+    const qY = rec.mode === 'breed' ? 744 : 670;
+    ctx.fillStyle = '#222222';
+    ctx.font = '600 25px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText(`“${rec.quote}”`, 48, qY, 654);
+
+    let mY = qY + 52;
+    (rec.meters || []).forEach(([label, val]) => {
+      ctx.fillStyle = '#555555';
+      ctx.font = '700 22px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillText(label, 48, mY);
+      ctx.fillStyle = '#E5E5EA';
+      ctx.beginPath();
+      ctx.roundRect(178, mY - 14, 430, 12, 6);
+      ctx.fill();
+      ctx.fillStyle = '#111111';
+      ctx.beginPath();
+      ctx.roundRect(178, mY - 14, Math.round(430 * (val / 100)), 12, 6);
+      ctx.fill();
+      ctx.textAlign = 'right';
+      ctx.fillText(`${val}%`, 702, mY);
+      ctx.textAlign = 'left';
+      mY += 44;
+    });
+
+    ctx.strokeStyle = 'rgba(0,0,0,0.1)';
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.moveTo(48, 944);
+    ctx.lineTo(702, 944);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = '#888888';
+    ctx.font = '700 22px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText('MOWO', 48, 992);
+    ctx.fillStyle = '#111111';
+    ctx.beginPath();
+    ctx.roundRect(652, 958, 50, 50, 10);
+    ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '800 20px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('码', 677, 990);
+    return cv.toDataURL('image/png');
   }
 
   function isHealthMilestone(m) {
@@ -388,12 +688,14 @@
   }
 
   function popView() {
+    stopLiveCamera();
     ui.viewStack.pop();
     ui.mintContext = null;
     render();
   }
 
   function switchTab(tab) {
+    stopLiveCamera();
     ui.activeTab = tab;
     ui.viewStack = [];
     ui.modal = null;
@@ -1448,7 +1750,10 @@
           <div class="ph-row">
             <div class="ph-av">${escapeHtml((prof.nickname || me.avatarText).slice(0, 1))}</div>
             <div class="ph-info">
-              <h2>${escapeHtml(prof.nickname)}</h2>
+              <div class="ph-name-line">
+                <h2>${escapeHtml(prof.nickname)}</h2>
+                ${prof.catBadge ? `<button class="ph-cat-badge" data-action="open-cat-test" data-mode="breed" type="button">${escapeHtml(prof.catBadge)}</button>` : ''}
+              </div>
               <p>MOWO 号：${escapeHtml(me.mowoId)} · ${escapeHtml(prof.city)}</p>
             </div>
           </div>
@@ -1480,6 +1785,24 @@
             `).join('')}
             <button class="pcs-add-btn" data-action="add-owned-cat" type="button" aria-label="添加猫咪">+</button>
           </div>
+
+          ${(() => {
+            const hist = dataState.testHistory || [];
+            const lastBreed = hist.find((h) => h.mode === 'breed');
+            const lastBond = hist.find((h) => h.mode === 'bond');
+            return `
+              <div class="profile-activity-row">
+                <button class="pa-card" data-action="open-cat-test" data-mode="breed" type="button">
+                  <span class="pa-left"><span class="pa-icon">${ACTIVITY_FACE_SVG}</span><strong>测猫相</strong></span>
+                  <span class="pa-right">${lastBreed ? escapeHtml(lastBreed.badge) + ' ›' : '›'}</span>
+                </button>
+                <button class="pa-card" data-action="open-cat-test" data-mode="bond" type="button">
+                  <span class="pa-left"><span class="pa-icon">${ACTIVITY_BOND_SVG}</span><strong>人猫匹配度</strong></span>
+                  <span class="pa-right">${lastBond ? lastBond.score + '% ›' : '›'}</span>
+                </button>
+              </div>
+            `;
+          })()}
         </div>
 
         <div class="profile-tabs-row">
@@ -1999,6 +2322,41 @@
         `;
       }
 
+      if (type === 'poster-image') {
+        html += `
+          <div class="overlay-mask center" data-action="close-modal">
+            <div class="modal-white" data-stop="1">
+              <strong style="font-size:14px;display:block;margin-bottom:8px;">长按或下载保存</strong>
+              <img src="${escapeHtml(payload.dataUrl)}" alt="测评海报" style="width:100%;border-radius:14px;border:1px solid rgba(0,0,0,0.08);margin-bottom:12px;" />
+              <div style="display:flex;gap:8px;">
+                <button class="btn-soft" data-action="close-modal-btn" type="button">关闭</button>
+                <a class="btn-black" href="${escapeHtml(payload.dataUrl)}" download="mowo-cat-test.png" style="text-decoration:none;">下载海报</a>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (type === 'pick-cat-for-bond') {
+        html += `
+          <div class="overlay-mask" data-action="close-modal">
+            <div class="sheet-white" data-stop="1">
+              <div class="sheet-bar"></div>
+              <strong style="font-size:15px;display:block;margin-bottom:12px;">选择猫卡</strong>
+              <div class="compose-cat-list" style="flex-wrap:wrap;gap:8px;padding-bottom:8px;">
+                ${dataState.cats.map((cat) => `
+                  <button class="ccat-chip ${ui.catTest.catId === cat.id ? 'active' : ''}" data-action="select-bond-cat-card" data-cat-id="${cat.id}" type="button">
+                    <img src="${escapeHtml(cat.cover)}" alt="${escapeHtml(cat.name)}" />
+                    <span>${escapeHtml(cat.name)}</span>
+                  </button>
+                `).join('')}
+              </div>
+              <button class="btn-soft" data-action="close-modal-btn" type="button" style="width:100%;margin-top:10px;">关闭</button>
+            </div>
+          </div>
+        `;
+      }
+
       if (type === 'exchange-logs') {
         html += `
           <div class="overlay-mask" data-action="close-modal">
@@ -2024,145 +2382,273 @@
     return html;
   }
 
-  // ===== 裂变彩蛋：猫系测试（测测像哪种猫 / 人猫契合度） =====
+  // ===== 裂变彩蛋：测猫相 / 人猫匹配度（承接页 -> 实景取景 -> 扫描 -> 海报结果 -> 历史记录） =====
   function renderCatTestScreen(forBoard = false) {
     const t = ui.catTest;
     const me = window.CAT_DATA.currentUser;
-    const prof = dataState.profile || { nickname: me.nickname };
-    const selectableCats = dataState.cats.filter((c) => c.ownership !== 'friend');
-    const selectedCat = getCat(t.catId) || selectableCats[0] || dataState.cats[0];
-    const vibeObj = CAT_TEST_VIBES.find((v) => v.id === t.vibe) || CAT_TEST_VIBES[0];
+    const prof = dataState.profile || { nickname: me.nickname, catBadge: '' };
+    const histAll = dataState.testHistory || [];
+    const histOfMode = histAll.filter((h) => h.mode === t.mode);
+    const latestRec = histOfMode[0] || null;
+    const titleLabel = t.mode === 'breed' ? '测猫相' : '人猫匹配度';
 
+    // 1. 拍摄取景页（测猫相：全屏深色猫耳自拍）
+    if (t.step === 'capture' && t.mode === 'breed') {
+      return `
+        <div class="ct-cam-shell">
+          <div class="wx-statusbar" style="color:#FFF;"><span>18:08</span><span>5G 100%</span></div>
+          <div class="wx-top-row" style="position:relative;z-index:5;">
+            <button class="icon-btn-min" data-action="ct-back-landing" type="button" style="font-size:20px;color:#FFF;">‹</button>
+            <span style="font-size:14.5px;font-weight:800;color:#FFF;">测猫相</span>
+            ${renderCapsule(true)}
+          </div>
+          <div class="ct-cam-viewport">
+            <video id="ctLiveVideo" class="ct-live-video ${t.facing === 'user' ? 'mirror' : ''}" autoplay playsinline muted></video>
+            <div class="ct-sim-avatar-bg">${escapeHtml((prof.nickname || me.avatarText).slice(0, 1))}</div>
+            <span class="ct-guide-pill">正脸入框</span>
+            <div class="ct-ear-guide">${CAT_EAR_GUIDE_SVG}</div>
+          </div>
+          <div class="ct-cam-dock">
+            <button class="ct-cam-side-btn" data-action="pick-selfie" type="button">
+              <span class="ct-cam-side-circle">🖼</span>
+              <span>相册</span>
+            </button>
+            <button class="cam-shutter-ring" data-action="ct-snap-breed" type="button" aria-label="拍摄自拍"><span></span></button>
+            <button class="ct-cam-side-btn" data-action="ct-flip-facing" type="button">
+              <span class="ct-cam-side-circle">↻</span>
+              <span>翻转</span>
+            </button>
+          </div>
+          ${!forBoard ? renderGlobalOverlays() : ''}
+        </div>
+      `;
+    }
+
+    // 2. 拍摄取景页（人猫匹配度：左右 3:4 异步双拍）
+    if (t.step === 'capture' && t.mode === 'bond') {
+      const bothReady = Boolean(t.humanPhoto && t.catPhoto);
+      const isHumanActive = t.bondActiveSide === 'human';
+      const activeNeedsShot = isHumanActive ? !t.humanPhoto : !t.catPhoto;
+      return `
+        <div class="wx-statusbar"><span>18:08</span><span>5G 100%</span></div>
+        <div class="wx-top-row">
+          <button class="icon-btn-min" data-action="ct-back-landing" type="button" style="font-size:20px;">‹</button>
+          <span style="font-size:14.5px;font-weight:800;">人猫匹配度</span>
+          ${renderCapsule(false)}
+        </div>
+        <div class="phone-body">
+          <div class="ct-bond-stage">
+            <div class="ct-dual-cam-grid">
+              <div class="ct-cam-slot ${isHumanActive ? 'active' : ''}" data-action="ct-focus-side" data-side="human" role="button">
+                <div class="ct-slot-top">
+                  <span class="ct-slot-badge">我</span>
+                  ${t.humanPhoto ? `<button class="ct-slot-retake" data-action="ct-retake-side" data-side="human" type="button">重拍</button>` : ''}
+                </div>
+                ${t.humanPhoto
+                  ? `<img src="${escapeHtml(t.humanPhoto)}" alt="我" />`
+                  : (isHumanActive
+                    ? `<video id="ctLiveVideo" class="ct-live-video ${t.facing === 'user' ? 'mirror' : ''}" autoplay playsinline muted></video><div class="ct-slot-placeholder"><span style="font-size:26px;">🙂</span><span>前置取景</span></div>`
+                    : `<div class="ct-slot-placeholder"><span style="font-size:24px;">+</span><span>拍自己</span></div>`)
+                }
+              </div>
+
+              <div class="ct-cam-slot ${!isHumanActive ? 'active' : ''}" data-action="ct-focus-side" data-side="cat" role="button">
+                <div class="ct-slot-top">
+                  <span class="ct-slot-badge">${t.catId && getCat(t.catId) ? escapeHtml(getCat(t.catId).name) : '猫'}</span>
+                  ${t.catPhoto ? `<button class="ct-slot-retake" data-action="ct-retake-side" data-side="cat" type="button">重拍</button>` : ''}
+                </div>
+                ${t.catPhoto
+                  ? `<img src="${escapeHtml(t.catPhoto)}" alt="猫" />`
+                  : (!isHumanActive
+                    ? `<video id="ctLiveVideo" class="ct-live-video ${t.facing === 'user' ? 'mirror' : ''}" autoplay playsinline muted></video><div class="ct-slot-placeholder"><span style="font-size:26px;">🐱</span><span>后置取景</span></div>`
+                    : `<div class="ct-slot-placeholder"><span style="font-size:24px;">+</span><span>拍猫咪</span></div>`)
+                }
+              </div>
+            </div>
+
+            <div class="ct-bond-tools">
+              <button class="ct-tool-pill" data-action="${isHumanActive ? 'pick-selfie' : 'pick-bond-cat-file'}" type="button">🖼 相册</button>
+              ${!isHumanActive ? `<button class="ct-tool-pill" data-action="open-pick-cat-card" type="button">🃏 选猫卡</button>` : ''}
+              ${!isHumanActive ? `<button class="ct-tool-pill" data-action="play-cat-call" type="button">🔔 呼猫声</button>` : ''}
+              <button class="ct-tool-pill" data-action="ct-flip-facing" type="button">↻ 翻转</button>
+            </div>
+
+            ${activeNeedsShot ? `
+              <div class="ct-bond-shutter-bar">
+                <button class="ct-shutter-dark" data-action="ct-snap-bond" type="button" aria-label="拍摄当前区域"><span></span></button>
+              </div>
+            ` : ''}
+
+            <button class="btn-black ${bothReady ? '' : 'disabled'}" data-action="ct-start-eval" type="button" style="width:100%;">开始评估</button>
+          </div>
+        </div>
+        ${!forBoard ? renderGlobalOverlays() : ''}
+      `;
+    }
+
+    // 3. 承接页 / 历史记录 / 结果页（纯白极简外壳）
     return `
       <div class="wx-statusbar"><span>18:08</span><span>5G 100%</span></div>
       <div class="wx-top-row">
-        <button class="icon-btn-min" data-action="back" type="button" style="font-size:20px;">‹</button>
-        <span style="font-size:14.5px;font-weight:800;">猫系测试</span>
-        ${renderCapsule(false)}
+        <button class="icon-btn-min" data-action="${t.step === 'history' ? 'ct-back-landing' : 'back'}" type="button" style="font-size:20px;">‹</button>
+        <span style="font-size:14.5px;font-weight:800;">${t.step === 'history' ? '测试记录' : titleLabel}</span>
+        <div class="top-right-group">
+          ${t.step !== 'history' && histAll.length > 0 ? `<button style="font-size:12px;font-weight:700;color:var(--ink-2);" data-action="ct-open-history" type="button">记录(${histAll.length})</button>` : ''}
+          ${renderCapsule(false)}
+        </div>
       </div>
 
-      <div class="phone-body">
+      <div class="phone-body" style="position:relative;">
         <div class="ct-page">
-          <div class="ct-mode-tabs">
-            <button class="ct-mode-btn ${t.mode === 'breed' ? 'active' : ''}" data-action="set-test-mode" data-val="breed" type="button">像哪种猫</button>
-            <button class="ct-mode-btn ${t.mode === 'bond' ? 'active' : ''}" data-action="set-test-mode" data-val="bond" type="button">人猫契合</button>
-          </div>
+          ${t.step === 'landing' ? `
+            <div class="ct-mode-tabs">
+              <button class="ct-mode-btn ${t.mode === 'breed' ? 'active' : ''}" data-action="set-test-mode" data-val="breed" type="button">测猫相</button>
+              <button class="ct-mode-btn ${t.mode === 'bond' ? 'active' : ''}" data-action="set-test-mode" data-val="bond" type="button">人猫匹配度</button>
+            </div>
 
-          ${t.step === 'input' ? (t.mode === 'breed' ? `
-            <button class="ct-upload-box ${t.selfie ? 'has-img' : ''}" data-action="pick-selfie" type="button">
-              ${t.selfie
-                ? `<img src="${escapeHtml(t.selfie)}" alt="自拍" /><span class="ct-upload-reselect">换一张</span>`
-                : `<span class="ct-upload-avatar">${escapeHtml((prof.nickname || me.avatarText).slice(0, 1))}</span><span style="font-size:13px;font-weight:700;color:#111;">上传自拍</span>`
-              }
-            </button>
+            ${latestRec ? `
+              <div class="ct-landing-hero" data-action="ct-view-history-item" data-rec-id="${latestRec.id}" role="button">
+                <div class="ct-landing-preview">
+                  ${latestRec.mode === 'breed'
+                    ? `<img src="${escapeHtml(latestRec.cover)}" alt="${escapeHtml(latestRec.breedName)}" />`
+                    : `<div class="ct-landing-preview-pair"><div><img src="${escapeHtml(latestRec.humanPhoto)}" alt="我" /></div><div><img src="${escapeHtml(latestRec.catPhoto)}" alt="猫" /></div></div>`
+                  }
+                  <span class="ct-landing-overlay-score">${latestRec.score}%</span>
+                </div>
+                <div style="display:flex;align-items:baseline;justify-content:space-between;">
+                  <strong style="font-size:17px;font-weight:900;">${escapeHtml(latestRec.mode === 'breed' ? latestRec.breedName : latestRec.title)}</strong>
+                  <span style="font-size:11.5px;color:var(--ink-3);font-weight:700;">查看海报 ›</span>
+                </div>
+              </div>
+            ` : `
+              <div class="ct-landing-hero">
+                <div class="ct-landing-preview">
+                  ${t.mode === 'breed'
+                    ? `<img src="./assets/cat-ragdoll.jpg" alt="猫相样例" /><span class="ct-landing-overlay-score">95% 布偶猫系</span>`
+                    : `<div class="ct-landing-preview-pair"><div style="color:#FFF;font-size:32px;font-weight:900;">${escapeHtml((prof.nickname || me.avatarText).slice(0, 1))}</div><div><img src="./assets/cat-orange.jpg" alt="阿橘" /></div></div><span class="ct-landing-overlay-score">98% 匹配度</span>`
+                  }
+                </div>
+                <strong style="font-size:16.5px;font-weight:900;display:block;">${t.mode === 'breed' ? '测测你像哪种猫' : '测测你和猫有多配'}</strong>
+              </div>
+            `}
 
-            <div class="ct-vibe-grid">
-              ${CAT_TEST_VIBES.map((v) => `
-                <button class="ct-vibe-btn ${t.vibe === v.id ? 'active' : ''}" data-action="set-test-vibe" data-val="${v.id}" type="button">${escapeHtml(v.label)}</button>
+            <div class="ct-steps-trio">
+              ${(t.mode === 'breed'
+                ? [['1', '自拍入框'], ['2', '猫相分析'], ['3', '生成海报']]
+                : [['1', '左拍自己'], ['2', '右拍猫咪'], ['3', '匹配评估']]
+              ).map(([n, txt]) => `
+                <div class="ct-step-chip">
+                  <span class="ct-step-num">${n}</span>
+                  <span>${txt}</span>
+                </div>
               `).join('')}
             </div>
 
-            <button class="btn-black" data-action="run-cat-test" type="button" style="width:100%;">生成猫系报告</button>
-          ` : `
-            <div class="ct-dual-frames">
-              <button class="ct-frame-slot" data-action="pick-selfie" type="button">
-                ${t.selfie
-                  ? `<img src="${escapeHtml(t.selfie)}" alt="我" />`
-                  : `<span class="ct-upload-avatar" style="width:52px;height:52px;font-size:20px;">${escapeHtml((prof.nickname || me.avatarText).slice(0, 1))}</span><span style="font-size:11.5px;font-weight:700;color:var(--ink-2);">上传自拍</span>`
-                }
-                <span class="ct-frame-tag">${escapeHtml(prof.nickname)}</span>
-              </button>
-              <div class="ct-frame-slot">
-                <img src="${escapeHtml(selectedCat.cover)}" alt="${escapeHtml(selectedCat.name)}" />
-                <span class="ct-frame-tag">${escapeHtml(selectedCat.name)}</span>
+            <button class="btn-black" data-action="ct-enter-capture" type="button" style="width:100%;">${latestRec ? '再测一次' : '开始测试'}</button>
+          ` : t.step === 'history' ? `
+            ${histAll.length === 0 ? '<div class="empty-min">暂无测试记录</div>' : `
+              <div class="ct-history-list">
+                ${histAll.map((h) => `
+                  <button class="ct-hist-item" data-action="ct-view-history-item" data-rec-id="${h.id}" type="button">
+                    <img class="ct-hist-thumb" src="${escapeHtml(h.mode === 'breed' ? h.cover : h.catPhoto)}" alt="记录" />
+                    <div class="ct-hist-main">
+                      <strong>${escapeHtml(h.mode === 'breed' ? h.breedName : `${h.catName} · ${h.title}`)}</strong>
+                      <span>${h.mode === 'breed' ? '测猫相' : '人猫匹配度'} · ${escapeHtml(h.date)}</span>
+                    </div>
+                    <span class="ct-hist-score">${h.score}%</span>
+                  </button>
+                `).join('')}
               </div>
-            </div>
+            `}
+          ` : (() => {
+            const rec = t.result || latestRec || buildBreedTestRecord(null);
+            const isBadgeOn = rec.mode === 'breed' && prof.catBadge === rec.badge;
+            return `
+              <div class="ct-poster-card">
+                <div class="ct-poster-top">
+                  <span class="ct-poster-kicker">${rec.mode === 'breed' ? 'MOWO · 猫相档案' : `${escapeHtml(prof.nickname)} × ${escapeHtml(rec.catName)}`}</span>
+                  <span class="ct-poster-score">${rec.score}%</span>
+                </div>
 
-            <div class="ct-cat-picker">
-              ${selectableCats.map((cat) => `
-                <button class="ccat-chip ${selectedCat.id === cat.id ? 'active' : ''}" data-action="set-test-cat" data-cat-id="${cat.id}" type="button">
-                  <img src="${escapeHtml(cat.cover)}" alt="${escapeHtml(cat.name)}" />
-                  <span>${escapeHtml(cat.name)}</span>
+                ${rec.mode === 'breed' ? `
+                  <div class="ct-poster-hero">
+                    <img src="${escapeHtml(rec.cover)}" alt="${escapeHtml(rec.breedName)}" />
+                    ${rec.humanPhoto ? `<span class="ct-selfie-pip"><img src="${escapeHtml(rec.humanPhoto)}" alt="我" /></span>` : ''}
+                  </div>
+                  <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;">
+                    <h3 class="ct-poster-title">${escapeHtml(rec.breedName)}</h3>
+                    <button style="font-size:12px;font-weight:700;color:var(--ink-2);" data-action="open-breed" data-breed-id="${rec.breedId}" type="button">品种百科 ›</button>
+                  </div>
+                  <div class="ct-sub-mix">${escapeHtml(rec.subMix)}</div>
+                  <div class="ct-poster-tags">${rec.tags.map((tg) => `<span># ${escapeHtml(tg)}</span>`).join('')}</div>
+                ` : `
+                  <div class="ct-poster-pair">
+                    <div class="ct-poster-pair-box">
+                      ${rec.humanPhoto ? `<img src="${escapeHtml(rec.humanPhoto)}" alt="我" />` : `<span style="color:#FFF;font-size:30px;font-weight:900;">${escapeHtml((prof.nickname || me.avatarText).slice(0, 1))}</span>`}
+                    </div>
+                    <div class="ct-poster-pair-box">
+                      <img src="${escapeHtml(rec.catPhoto)}" alt="${escapeHtml(rec.catName)}" />
+                    </div>
+                  </div>
+                  <h3 class="ct-poster-title">${escapeHtml(rec.title)}</h3>
+                  <div class="ct-rank-bar">
+                    <div class="ct-rank-top">
+                      <span>${escapeHtml(rec.catName)} ${rec.catRank}%</span>
+                      <span>${escapeHtml(prof.nickname)} ${100 - rec.catRank}%</span>
+                    </div>
+                    <div class="ct-rank-track"><div class="ct-rank-fill" style="width:${rec.catRank}%;"></div></div>
+                  </div>
+                `}
+
+                <p class="ct-poster-quote">“${escapeHtml(rec.quote)}”</p>
+                ${(rec.meters || []).map(([label, val]) => `
+                  <div class="ct-meter-row">
+                    <span>${escapeHtml(label)}</span>
+                    <div class="ct-meter-track"><div class="ct-meter-fill" style="width:${val}%;"></div></div>
+                    <span style="text-align:right;color:#111;">${val}%</span>
+                  </div>
+                `).join('')}
+                <div class="mp-footer">
+                  <span>MOWO</span>
+                  <span class="mp-qr-mock">码</span>
+                </div>
+              </div>
+
+              <div class="ct-result-opts">
+                ${rec.mode === 'breed' ? `
+                  <button class="ct-opt-row" data-action="toggle-profile-cat-badge" data-badge="${escapeHtml(rec.badge)}" type="button">
+                    <span>挂在主页 · ${escapeHtml(rec.badge)}</span>
+                    <span class="switch-pill-ui ${isBadgeOn ? 'on' : ''}"></span>
+                  </button>
+                ` : (!rec.catId ? `
+                  <button class="ct-opt-row" data-action="mint-from-bond-cat" type="button">
+                    <span>为这只猫生成猫卡</span>
+                    <span>›</span>
+                  </button>
+                ` : '')}
+                <button class="ct-opt-row" data-action="toggle-hide-face-post" type="button">
+                  <span>发猫记时隐藏自拍</span>
+                  <span class="switch-pill-ui ${t.hideFaceOnPost ? 'on' : ''}"></span>
                 </button>
-              `).join('')}
-            </div>
-
-            <button class="btn-black" data-action="run-cat-test" type="button" style="width:100%;">测人猫契合度</button>
-          `) : (t.mode === 'breed' ? (() => {
-            const res = t.result || vibeObj;
-            const breed = getBreed(res.breedId);
-            return `
-              <div class="ct-poster-card">
-                <div class="ct-poster-top">
-                  <span class="ct-poster-kicker">MOWO · 猫系档案</span>
-                  <span class="ct-poster-score">${res.score}%</span>
-                </div>
-                <div class="ct-poster-hero">
-                  <img src="${escapeHtml(res.cover)}" alt="${escapeHtml(breed.name)}" />
-                  ${t.selfie ? `<span class="ct-selfie-pip"><img src="${escapeHtml(t.selfie)}" alt="我" /></span>` : ''}
-                </div>
-                <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;">
-                  <h3 class="ct-poster-title">${escapeHtml(breed.name.replace('中华田园', ''))}</h3>
-                  <button style="font-size:12px;font-weight:700;color:var(--ink-2);" data-action="open-breed" data-breed-id="${breed.id}" type="button">品种百科 ›</button>
-                </div>
-                <div class="ct-poster-tags">
-                  ${res.tags.map((tg) => `<span># ${escapeHtml(tg)}</span>`).join('')}
-                </div>
-                <p class="ct-poster-quote">“${escapeHtml(res.quote)}”</p>
-                ${res.meters.map(([label, val]) => `
-                  <div class="ct-meter-row">
-                    <span>${escapeHtml(label)}</span>
-                    <div class="ct-meter-track"><div class="ct-meter-fill" style="width:${val}%;"></div></div>
-                    <span style="text-align:right;color:#111;">${val}%</span>
-                  </div>
-                `).join('')}
-                <div class="mp-footer">
-                  <span>MOWO</span>
-                  <span class="mp-qr-mock">码</span>
-                </div>
               </div>
             `;
-          })() : (() => {
-            const res = t.result || buildBondResult(selectedCat);
-            return `
-              <div class="ct-poster-card">
-                <div class="ct-poster-top">
-                  <span class="ct-poster-kicker">${escapeHtml(prof.nickname)} × ${escapeHtml(res.catName)}</span>
-                  <span class="ct-poster-score">${res.score}%</span>
-                </div>
-                <div class="ct-poster-pair">
-                  <div class="ct-poster-pair-box">
-                    ${t.selfie
-                      ? `<img src="${escapeHtml(t.selfie)}" alt="我" />`
-                      : `<span style="color:#FFF;font-size:32px;font-weight:900;">${escapeHtml((prof.nickname || me.avatarText).slice(0, 1))}</span>`
-                    }
-                  </div>
-                  <div class="ct-poster-pair-box">
-                    <img src="${escapeHtml(res.catCover)}" alt="${escapeHtml(res.catName)}" />
-                  </div>
-                </div>
-                <h3 class="ct-poster-title">${escapeHtml(res.title)}</h3>
-                <p class="ct-poster-quote" style="margin-top:6px;">“${escapeHtml(res.quote)}”</p>
-                ${res.meters.map(([label, val]) => `
-                  <div class="ct-meter-row">
-                    <span>${escapeHtml(label)}</span>
-                    <div class="ct-meter-track"><div class="ct-meter-fill" style="width:${val}%;"></div></div>
-                    <span style="text-align:right;color:#111;">${val}%</span>
-                  </div>
-                `).join('')}
-                <div class="mp-footer">
-                  <span>MOWO</span>
-                  <span class="mp-qr-mock">码</span>
-                </div>
-              </div>
-            `;
-          })())}
+          })()}
         </div>
+
+        ${t.step === 'scanning' ? `
+          <div class="ct-scan-mask">
+            <div class="ct-scan-box">
+              <img src="${escapeHtml(t.mode === 'breed' ? (t.humanPhoto || './assets/cat-ragdoll.jpg') : (t.catPhoto || './assets/cat-orange.jpg'))}" alt="分析中" />
+              <div class="ct-scan-beam"></div>
+            </div>
+            <strong style="font-size:14px;letter-spacing:0.6px;">${t.mode === 'breed' ? '猫相分析中...' : '匹配评估中...'}</strong>
+          </div>
+        ` : ''}
       </div>
 
       ${t.step === 'result' ? `
         <div class="sticky-actions">
-          <button class="btn-icon-pill" data-action="reset-cat-test" type="button">重测</button>
+          <button class="btn-icon-pill" data-action="ct-retest" type="button">重测</button>
           <button class="btn-soft" data-action="save-test-poster" type="button">保存海报</button>
           <button class="btn-black" data-action="publish-test-to-feed" type="button">发到猫记</button>
         </div>
@@ -2320,6 +2806,15 @@
         }, 60);
       }, { passive: true });
     }
+
+    // 实景摄像头自动挂载与安全释放
+    const liveVideo = document.getElementById('ctLiveVideo');
+    const topView = ui.viewStack[ui.viewStack.length - 1];
+    if (liveVideo && topView && topView.name === 'cat-test' && ui.catTest.step === 'capture') {
+      startLiveCamera(liveVideo, ui.catTest.facing || 'user');
+    } else {
+      stopLiveCamera();
+    }
   }
 
   // ===== 全局事件代理 =====
@@ -2345,7 +2840,8 @@
       }
       if (j === 'cat-test') {
         ui.catTest.mode = 'breed';
-        ui.catTest.step = 'input';
+        ui.catTest.step = 'landing';
+        ui.catTest.result = null;
         ui.viewStack = [{ name: 'cat-test', params: {} }];
         ui.modal = null;
         render();
@@ -2930,82 +3426,257 @@
         break;
       }
 
-      // 裂变彩蛋：猫系测试
+      // 裂变彩蛋：测猫相 / 人猫匹配度（承接页 -> 拍摄 -> 扫描 -> 结果 -> 历史记录）
       case 'open-cat-test': {
-        ui.catTest.mode = target.dataset.mode || 'breed';
-        if (target.dataset.catId) ui.catTest.catId = target.dataset.catId;
-        ui.catTest.step = 'input';
+        stopLiveCamera();
+        const mode = target.dataset.mode || 'breed';
+        ui.catTest.mode = mode;
+        ui.catTest.step = 'landing';
         ui.catTest.result = null;
+        if (target.dataset.catId) {
+          const c = getCat(target.dataset.catId);
+          ui.catTest.catId = c ? c.id : null;
+          ui.catTest.catPhoto = c ? c.cover : null;
+        }
         pushView('cat-test');
         break;
       }
       case 'set-test-mode':
+        stopLiveCamera();
         ui.catTest.mode = target.dataset.val;
-        ui.catTest.step = 'input';
+        ui.catTest.step = 'landing';
         ui.catTest.result = null;
         render();
         break;
-      case 'set-test-vibe':
-        ui.catTest.vibe = target.dataset.val;
+      case 'ct-back-landing':
+        stopLiveCamera();
+        ui.catTest.step = 'landing';
         render();
         break;
-      case 'set-test-cat':
-        ui.catTest.catId = target.dataset.catId;
+      case 'ct-enter-capture':
+        ui.catTest.step = 'capture';
+        ui.catTest.result = null;
+        if (ui.catTest.mode === 'breed') {
+          ui.catTest.facing = 'user';
+          ui.catTest.humanPhoto = null;
+        } else {
+          ui.catTest.humanPhoto = null;
+          if (!ui.catTest.catId) ui.catTest.catPhoto = null;
+          ui.catTest.bondActiveSide = 'human';
+          ui.catTest.facing = 'user';
+        }
         render();
         break;
+      case 'ct-retest':
+        ui.catTest.step = 'capture';
+        ui.catTest.result = null;
+        ui.catTest.humanPhoto = null;
+        if (ui.catTest.mode === 'bond') {
+          ui.catTest.catPhoto = null;
+          ui.catTest.catId = null;
+          ui.catTest.bondActiveSide = 'human';
+          ui.catTest.facing = 'user';
+        } else {
+          ui.catTest.facing = 'user';
+        }
+        render();
+        break;
+      case 'ct-flip-facing':
+        ui.catTest.facing = ui.catTest.facing === 'user' ? 'environment' : 'user';
+        render();
+        break;
+      case 'ct-focus-side': {
+        const side = target.dataset.side;
+        if (!side || ui.catTest.bondActiveSide === side) break;
+        ui.catTest.bondActiveSide = side;
+        ui.catTest.facing = side === 'human' ? 'user' : 'environment';
+        render();
+        break;
+      }
+      case 'ct-retake-side': {
+        e.stopPropagation();
+        const side = target.dataset.side;
+        if (side === 'human') {
+          ui.catTest.humanPhoto = null;
+          ui.catTest.bondActiveSide = 'human';
+          ui.catTest.facing = 'user';
+        } else {
+          ui.catTest.catPhoto = null;
+          ui.catTest.catId = null;
+          ui.catTest.bondActiveSide = 'cat';
+          ui.catTest.facing = 'environment';
+        }
+        render();
+        break;
+      }
+      case 'play-cat-call':
+        playCatCallSound();
+        showToast('喵~ 已发出呼猫声');
+        break;
+      case 'open-pick-cat-card':
+        ui.modal = { type: 'pick-cat-for-bond', payload: {} };
+        render();
+        break;
+      case 'select-bond-cat-card': {
+        const c = getCat(target.dataset.catId);
+        if (c) {
+          ui.catTest.catId = c.id;
+          ui.catTest.catPhoto = c.cover;
+          if (!ui.catTest.humanPhoto) {
+            ui.catTest.bondActiveSide = 'human';
+            ui.catTest.facing = 'user';
+          }
+        }
+        ui.modal = null;
+        render();
+        break;
+      }
       case 'pick-selfie': {
         const el = document.getElementById('selfieFileInput');
         if (el) el.click();
         break;
       }
-      case 'run-cat-test': {
-        if (ui.catTest.mode === 'breed') {
-          ui.catTest.result = CAT_TEST_VIBES.find((v) => v.id === ui.catTest.vibe) || CAT_TEST_VIBES[0];
+      case 'pick-bond-cat-file': {
+        const el = document.getElementById('bondCatFileInput');
+        if (el) el.click();
+        break;
+      }
+      case 'ct-snap-breed': {
+        const photo = captureFromVideoOrFallback(ui.catTest.facing === 'user', 'human');
+        ui.catTest.humanPhoto = photo;
+        stopLiveCamera();
+        ui.catTest.step = 'scanning';
+        render();
+        setTimeout(() => {
+          const top = ui.viewStack[ui.viewStack.length - 1];
+          if (!top || top.name !== 'cat-test' || ui.catTest.step !== 'scanning') return;
+          const rec = buildBreedTestRecord(ui.catTest.humanPhoto);
+          if (!dataState.testHistory) dataState.testHistory = [];
+          dataState.testHistory.unshift(rec);
+          saveState();
+          ui.catTest.result = rec;
+          ui.catTest.step = 'result';
+          render();
+        }, 900);
+        break;
+      }
+      case 'ct-snap-bond': {
+        const isHuman = ui.catTest.bondActiveSide === 'human';
+        const photo = captureFromVideoOrFallback(ui.catTest.facing === 'user', isHuman ? 'human' : 'cat');
+        if (isHuman) {
+          ui.catTest.humanPhoto = photo;
+          if (!ui.catTest.catPhoto) {
+            ui.catTest.bondActiveSide = 'cat';
+            ui.catTest.facing = 'environment';
+          }
         } else {
-          const cat = getCat(ui.catTest.catId) || dataState.cats[0];
-          ui.catTest.result = buildBondResult(cat);
+          ui.catTest.catPhoto = photo;
+          ui.catTest.catId = null;
+          if (!ui.catTest.humanPhoto) {
+            ui.catTest.bondActiveSide = 'human';
+            ui.catTest.facing = 'user';
+          }
         }
+        render();
+        break;
+      }
+      case 'ct-start-eval': {
+        if (!ui.catTest.humanPhoto || !ui.catTest.catPhoto) break;
+        stopLiveCamera();
+        ui.catTest.step = 'scanning';
+        render();
+        setTimeout(() => {
+          const top = ui.viewStack[ui.viewStack.length - 1];
+          if (!top || top.name !== 'cat-test' || ui.catTest.step !== 'scanning') return;
+          const rec = buildBondTestRecord(ui.catTest.humanPhoto, ui.catTest.catPhoto, ui.catTest.catId);
+          if (!dataState.testHistory) dataState.testHistory = [];
+          dataState.testHistory.unshift(rec);
+          saveState();
+          ui.catTest.result = rec;
+          ui.catTest.step = 'result';
+          render();
+        }, 900);
+        break;
+      }
+      case 'ct-open-history':
+        stopLiveCamera();
+        ui.catTest.step = 'history';
+        render();
+        break;
+      case 'ct-view-history-item': {
+        const rec = (dataState.testHistory || []).find((h) => h.id === target.dataset.recId);
+        if (!rec) break;
+        ui.catTest.mode = rec.mode;
+        ui.catTest.result = rec;
         ui.catTest.step = 'result';
         render();
         break;
       }
-      case 'reset-cat-test':
-        ui.catTest.step = 'input';
+      case 'toggle-profile-cat-badge': {
+        const b = target.dataset.badge || '';
+        const me = window.CAT_DATA.currentUser;
+        if (!dataState.profile) dataState.profile = { nickname: me.nickname, city: me.city, bio: '', catBadge: '' };
+        dataState.profile.catBadge = dataState.profile.catBadge === b ? '' : b;
+        saveState();
+        render();
+        showToast(dataState.profile.catBadge ? `已挂在主页：${dataState.profile.catBadge}` : '已取消主页徽章');
+        break;
+      }
+      case 'toggle-hide-face-post':
+        ui.catTest.hideFaceOnPost = !ui.catTest.hideFaceOnPost;
         render();
         break;
-      case 'save-test-poster':
-        showToast('海报已保存');
+      case 'mint-from-bond-cat': {
+        const rec = ui.catTest.result;
+        if (!rec || !rec.catPhoto) break;
+        const ai = buildAiForPhoto(true);
+        ui.mintContext = {
+          source: 'direct',
+          image: rec.catPhoto,
+          ai,
+          name: '',
+          breedId: ai.breedId,
+          ownership: 'owned'
+        };
+        render();
         break;
+      }
+      case 'save-test-poster': {
+        const rec = ui.catTest.result;
+        if (!rec) break;
+        generateTestPosterDataUrl(rec).then((dataUrl) => {
+          ui.modal = { type: 'poster-image', payload: { dataUrl } };
+          render();
+        });
+        break;
+      }
       case 'publish-test-to-feed': {
         const t = ui.catTest;
+        const rec = t.result;
+        if (!rec) break;
         const me = window.CAT_DATA.currentUser;
         const prof = dataState.profile || { nickname: me.nickname };
         let title = '';
         let body = '';
-        let image = './assets/cat-ragdoll.jpg';
+        let images = [];
         let catIds = [];
-        if (t.mode === 'breed') {
-          const res = t.result || CAT_TEST_VIBES[0];
-          const breed = getBreed(res.breedId);
-          const bName = breed.name.replace('中华田园', '');
-          title = `测出我像「${bName}」，契合度 ${res.score}%`;
-          body = `${res.quote} ${res.tags.map((tg) => '#' + tg).join(' ')}`;
-          image = res.cover;
+        if (rec.mode === 'breed') {
+          title = `测猫相：${rec.score}% 像「${rec.breedName}」`;
+          body = `${rec.subMix}。${rec.quote} ${rec.tags.map((tg) => '#' + tg).join(' ')}`;
+          images = (!t.hideFaceOnPost && rec.humanPhoto) ? [rec.cover, rec.humanPhoto] : [rec.cover];
         } else {
-          const cat = getCat(t.catId) || dataState.cats[0];
-          const res = t.result || buildBondResult(cat);
-          title = `我和${cat.name}的人猫契合度 ${res.score}% · ${res.title}`;
-          body = res.quote;
-          image = cat.cover;
-          catIds = [cat.id];
+          title = `我和${rec.catName}的匹配度 ${rec.score}% · ${rec.title}`;
+          body = `家庭地位 ${rec.catName} ${rec.catRank}% / ${prof.nickname} ${100 - rec.catRank}%。${rec.quote}`;
+          images = (!t.hideFaceOnPost && rec.humanPhoto) ? [rec.catPhoto, rec.humanPhoto] : [rec.catPhoto];
+          if (rec.catId) catIds = [rec.catId];
         }
         const newRec = {
           id: 'rec_' + Date.now(),
           title,
           body,
-          image,
-          images: [image],
-          mediaType: 'photo',
+          image: images[0],
+          images,
+          mediaType: images.length > 1 ? 'collage' : 'photo',
           duration: '',
           catIds,
           date: formatToday(),
@@ -3026,6 +3697,7 @@
         dataState.records.unshift(newRec);
         saveState();
         ui.activeTab = 'feed';
+        ui.postSlideIdx = 0;
         ui.viewStack = [{ name: 'post-detail', params: { recordId: newRec.id } }];
         render();
         showToast('已发布到猫记');
@@ -3221,7 +3893,46 @@
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
-        ui.catTest.selfie = reader.result;
+        ui.catTest.humanPhoto = reader.result;
+        if (ui.catTest.mode === 'breed' && ui.catTest.step === 'capture') {
+          stopLiveCamera();
+          ui.catTest.step = 'scanning';
+          render();
+          setTimeout(() => {
+            const rec = buildBreedTestRecord(ui.catTest.humanPhoto);
+            if (!dataState.testHistory) dataState.testHistory = [];
+            dataState.testHistory.unshift(rec);
+            saveState();
+            ui.catTest.result = rec;
+            ui.catTest.step = 'result';
+            render();
+          }, 900);
+        } else {
+          if (ui.catTest.mode === 'bond' && !ui.catTest.catPhoto) {
+            ui.catTest.bondActiveSide = 'cat';
+            ui.catTest.facing = 'environment';
+          }
+          render();
+        }
+      };
+      reader.readAsDataURL(file);
+      e.target.value = '';
+    });
+  }
+
+  const bondCatInput = document.getElementById('bondCatFileInput');
+  if (bondCatInput) {
+    bondCatInput.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        ui.catTest.catPhoto = reader.result;
+        ui.catTest.catId = null;
+        if (!ui.catTest.humanPhoto) {
+          ui.catTest.bondActiveSide = 'human';
+          ui.catTest.facing = 'user';
+        }
         render();
       };
       reader.readAsDataURL(file);
