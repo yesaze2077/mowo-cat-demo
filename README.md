@@ -46,7 +46,8 @@
 └── docs/
     ├── 01-market-research-and-mvp.md                 # 市场调研与最小 MVP 方案
     ├── 02-competitor-landscape-and-differentiation.md # 国内外竞品与宠物医疗平台差异化分析
-    └── 03-development-log.md                         # 完整产品演进与开发迭代记录
+    ├── 03-development-log.md                         # 完整产品演进与开发迭代记录
+    └── 04-chat-history.md                            # 脱敏后的完整产品讨论与开发对话记录
 ```
 
 ---
