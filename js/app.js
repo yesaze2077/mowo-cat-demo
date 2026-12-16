@@ -1015,7 +1015,42 @@
     `;
   }
 
-  // ===== Tab 4：图鉴（卡档一体按关系分层：置顶「我家主子(含档案/护照)」 + 下方「集卡册(偶遇与好友)」 + 30种纯猫百科） =====
+  function renderCollectibleCatCard(cat, visitor = false) {
+    const breed = getBreed(cat.breedId);
+    const isOwned = cat.ownership === 'owned' && !visitor;
+    const age = isOwned && cat.birthDate ? calcCatAgeLabel(cat.birthDate) : '';
+    const serial = `NO.${cat.serialNo.replace('CAT-', '')}`;
+    const stamp = isOwned ? '我的' : (visitor ? '' : escapeHtml(cat.sourceLabel.slice(0, 2)));
+    const coat = breed.coatColor || '#8A8A8E';
+    const accent = breed.accentColor || '#F6F5F2';
+    const pipCount = Math.min(3, Math.max(1, Math.round((breed.traits?.friendly || 4) * 3 / 5)));
+
+    return `
+      <button class="polaroid-card" style="--card-coat:${escapeHtml(coat)};--card-accent:${escapeHtml(accent)};" data-action="open-cat" data-cat-id="${cat.id}" ${visitor ? 'data-visitor="1"' : ''} type="button">
+        <div class="tc-inner">
+          <div class="tc-head">
+            <span class="tc-serial">${escapeHtml(serial)}</span>
+            ${stamp ? `<span class="tc-stamp">${stamp}</span>` : `<span class="tc-stamp">MOWO</span>`}
+          </div>
+          <div class="tc-art">
+            <img src="${escapeHtml(cat.cover)}" alt="${escapeHtml(cat.name)}" />
+          </div>
+          <div class="tc-foot">
+            <div class="tc-name-row">
+              <strong>${escapeHtml(cat.name)}</strong>
+              <span>${escapeHtml(age)}</span>
+            </div>
+            <div class="tc-sub-row">
+              <span class="tc-breed">${escapeHtml(breed.name.replace('中华田园', ''))}</span>
+              <span class="tc-pips">${[1, 2, 3].map((n) => `<span class="tc-pip ${n <= pipCount ? '' : 'dim'}"></span>`).join('')}</span>
+            </div>
+          </div>
+        </div>
+      </button>
+    `;
+  }
+
+  // ===== Tab 4：图鉴（卡档一体按关系分层 + 30种纯猫百科） =====
   function renderDexScreen(forBoard = false) {
     const litMap = getLitBreedMap();
     const litCount = Object.keys(litMap).length;
@@ -1027,23 +1062,7 @@
       ? dataState.cats
       : dataState.cats.filter((c) => c.ownership === ui.cardFilter);
 
-    function renderPolaroidCardItem(cat) {
-      const isOwned = cat.ownership === 'owned';
-      const age = isOwned && cat.birthDate ? calcCatAgeLabel(cat.birthDate) : '';
-      return `
-        <button class="polaroid-card" data-action="open-cat" data-cat-id="${cat.id}" type="button">
-          <div class="pc-img">
-            <img src="${escapeHtml(cat.cover)}" alt="${escapeHtml(cat.name)}" />
-            <span class="pc-num">#${escapeHtml(cat.serialNo.replace('CAT-', ''))}</span>
-          </div>
-          <div class="pc-name-row">
-            <strong>${escapeHtml(cat.name)}</strong>
-            <span>${isOwned ? age : escapeHtml(cat.sourceLabel.slice(0, 2))}</span>
-          </div>
-          <div class="pc-breed">${escapeHtml(getBreed(cat.breedId).name.replace('中华田园', ''))}</div>
-        </button>
-      `;
-    }
+    const renderPolaroidCardItem = (cat) => renderCollectibleCatCard(cat, false);
 
     return `
       <div class="wx-statusbar"><span>18:08</span><span>5G 100%</span></div>
@@ -1130,27 +1149,35 @@
 
       <div class="phone-body">
         <div class="cat-detail-wrap">
-          <div class="cd-polaroid">
-            <img src="${escapeHtml(cat.cover)}" alt="${escapeHtml(cat.name)}" />
-            <div class="cd-title">
-              <h2>${escapeHtml(cat.name)}</h2>
-              <button style="font-size:12px;font-weight:700;color:var(--ink-2);" data-action="open-breed" data-breed-id="${breed.id}" type="button">${escapeHtml(breed.name.replace('中华田园', ''))} ›</button>
-            </div>
-            <div class="cd-meta-lines">
-              <div>${escapeHtml(cat.serialNo)}${age ? ` · ${escapeHtml(age)}` : ''}${!visitorView && cat.fromFriend ? ` · 来自 ${escapeHtml(cat.fromFriend)}` : ''}${cat.status === 'rainbow' ? ' · 在喵星' : ''}</div>
-              ${cat.feature ? `<div style="margin-top:6px;color:#111;">${escapeHtml(cat.feature)}</div>` : ''}
-            </div>
+          <div class="cd-polaroid" style="--card-coat:${escapeHtml(breed.coatColor || '#8A8A8E')};--card-accent:${escapeHtml(breed.accentColor || '#F6F5F2')};">
+            <div class="cd-card-inner">
+              <div class="cd-card-head">
+                <span class="tc-serial" style="font-size:11px;">NO.${escapeHtml(cat.serialNo.replace('CAT-', ''))}</span>
+                <span class="tc-stamp" style="font-size:10px;padding:2px 8px;">${isOwnerView ? '我的' : 'MOWO CARD'}</span>
+              </div>
+              <img class="cd-card-photo" src="${escapeHtml(cat.cover)}" alt="${escapeHtml(cat.name)}" />
+              <div class="cd-card-body">
+                <div class="cd-title">
+                  <h2>${escapeHtml(cat.name)}</h2>
+                  <button style="font-size:12px;font-weight:700;color:var(--ink-2);" data-action="open-breed" data-breed-id="${breed.id}" type="button">${escapeHtml(breed.name.replace('中华田园', ''))} ›</button>
+                </div>
+                <div class="cd-meta-lines">
+                  <div>${escapeHtml(age || breed.en)}${!visitorView && cat.fromFriend ? ` · 来自 ${escapeHtml(cat.fromFriend)}` : ''}${cat.status === 'rainbow' ? ' · 在喵星' : ''}</div>
+                  ${cat.feature ? `<div style="margin-top:6px;color:#111;">${escapeHtml(cat.feature)}</div>` : ''}
+                </div>
 
-            ${isOwnerView ? `
-              <button class="passport-entry-pill" data-action="open-passport" data-cat-id="${cat.id}" type="button">
-                <strong>🛂 猫咪护照</strong>
-                <span>›</span>
-              </button>
-              <button class="cat-bond-entry" data-action="open-cat-test" data-mode="bond" data-cat-id="${cat.id}" type="button">
-                <strong>✨ 测人猫契合度</strong>
-                <span>›</span>
-              </button>
-            ` : ''}
+                ${isOwnerView ? `
+                  <button class="passport-entry-pill" data-action="open-passport" data-cat-id="${cat.id}" type="button">
+                    <strong>🛂 猫咪护照</strong>
+                    <span>›</span>
+                  </button>
+                  <button class="cat-bond-entry" data-action="open-cat-test" data-mode="bond" data-cat-id="${cat.id}" type="button">
+                    <strong>✨ 测人猫契合度</strong>
+                    <span>›</span>
+                  </button>
+                ` : ''}
+              </div>
+            </div>
           </div>
 
           <div class="cd-section-title">
@@ -1323,14 +1350,9 @@
           </div>
 
           ${isLit ? `
-            <div class="cd-section-title"><span>我的${escapeHtml(breed.name)}</span></div>
+            <div class="cd-section-title"><span>我的${escapeHtml(breed.name.replace('中华田园', ''))}</span></div>
             <div class="card-gallery" style="padding:0;">
-              ${catsOf.map((cat) => `
-                <button class="polaroid-card" data-action="open-cat" data-cat-id="${cat.id}" type="button">
-                  <div class="pc-img"><img src="${escapeHtml(cat.cover)}" alt="${escapeHtml(cat.name)}" /></div>
-                  <div class="pc-name-row"><strong>${escapeHtml(cat.name)}</strong><span>${escapeHtml(cat.serialNo)}</span></div>
-                </button>
-              `).join('')}
+              ${catsOf.map((cat) => renderCollectibleCatCard(cat, false)).join('')}
             </div>
           ` : ''}
         </div>
@@ -1344,21 +1366,7 @@
   }
 
   function renderProfileCatCardItem(cat, visitor = false) {
-    const isOwned = cat.ownership === 'owned' && !visitor;
-    const age = isOwned && cat.birthDate ? calcCatAgeLabel(cat.birthDate) : '';
-    return `
-      <button class="polaroid-card" data-action="open-cat" data-cat-id="${cat.id}" ${visitor ? 'data-visitor="1"' : ''} type="button">
-        <div class="pc-img">
-          <img src="${escapeHtml(cat.cover)}" alt="${escapeHtml(cat.name)}" />
-          <span class="pc-num">#${escapeHtml(cat.serialNo.replace('CAT-', ''))}</span>
-        </div>
-        <div class="pc-name-row">
-          <strong>${escapeHtml(cat.name)}</strong>
-          <span>${isOwned ? age : (!visitor ? escapeHtml(cat.sourceLabel.slice(0, 2)) : '')}</span>
-        </div>
-        <div class="pc-breed">${escapeHtml(getBreed(cat.breedId).name.replace('中华田园', ''))}</div>
-      </button>
-    `;
+    return renderCollectibleCatCard(cat, visitor);
   }
 
   // ===== Tab 5：我的（小红书同构极简骨架 · 主人视角） =====

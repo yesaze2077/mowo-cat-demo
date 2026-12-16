@@ -800,7 +800,7 @@ img { display: block; max-width: 100%; }
 }
 .ios-cell img { width: 100%; height: 100%; object-fit: cover; }
 
-/* ===== 4. 图鉴：留白画廊猫卡 + 纯净圆徽章 30 种 ===== */
+/* ===== 4. 图鉴：实体集卡美学猫卡 + 纯净圆徽章 30 种 ===== */
 .card-gallery {
   padding: 6px 12px 24px;
   display: grid;
@@ -809,35 +809,146 @@ img { display: block; max-width: 100%; }
 }
 
 .polaroid-card {
-  background: #FFF;
+  --card-coat: #8A8A8E;
+  --card-accent: #F6F5F2;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(155deg, #FFFFFF 0%, var(--card-accent) 100%);
   border-radius: 16px;
-  padding: 7px 7px 11px;
-  border: 1px solid rgba(0, 0, 0, 0.07);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
+  padding: 6px;
+  border: 1.5px solid color-mix(in srgb, var(--card-coat) 32%, rgba(0, 0, 0, 0.08));
+  box-shadow:
+    0 8px 20px rgba(0, 0, 0, 0.06),
+    0 2px 5px rgba(0, 0, 0, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
   text-align: left;
-  transition: transform 0.14s;
+  overflow: hidden;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
 }
-.polaroid-card:active { transform: scale(0.97); }
+.polaroid-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    125deg,
+    rgba(255, 255, 255, 0.42) 0%,
+    rgba(255, 255, 255, 0) 34%,
+    rgba(255, 255, 255, 0.16) 56%,
+    rgba(255, 255, 255, 0) 76%
+  );
+  pointer-events: none;
+  z-index: 2;
+}
+.polaroid-card:active {
+  transform: scale(0.965) translateY(1px);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.06);
+}
 
-.pc-img {
-  width: 100%; aspect-ratio: 1 / 1.04; border-radius: 11px; overflow: hidden;
-  position: relative; background: var(--bg-subtle); margin-bottom: 8px;
-}
-.pc-img img { width: 100%; height: 100%; object-fit: cover; }
-.pc-num {
-  position: absolute; top: 6px; left: 6px;
-  padding: 2px 6px; border-radius: 6px;
-  background: rgba(17, 17, 17, 0.56); backdrop-filter: blur(6px);
-  color: #FFF; font-family: ui-monospace, monospace; font-size: 9.5px; font-weight: 700;
+.tc-inner {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid color-mix(in srgb, var(--card-coat) 22%, rgba(0, 0, 0, 0.06));
+  overflow: hidden;
 }
 
-.pc-name-row {
-  padding: 0 2px;
-  display: flex; align-items: baseline; justify-content: space-between; gap: 4px;
+.tc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px 5px;
+  background: linear-gradient(90deg, var(--card-accent) 0%, rgba(255, 255, 255, 0.9) 100%);
+  border-bottom: 1px solid color-mix(in srgb, var(--card-coat) 16%, transparent);
 }
-.pc-name-row strong { font-size: 14px; font-weight: 800; color: #111; }
-.pc-name-row span { font-size: 10px; color: var(--ink-3); }
-.pc-breed { padding: 0 2px; margin-top: 2px; font-size: 11px; color: var(--ink-2); }
+.tc-serial {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  color: color-mix(in srgb, var(--card-coat) 85%, #111);
+}
+.tc-stamp {
+  font-size: 9px;
+  font-weight: 800;
+  padding: 1.5px 6px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--card-coat) 18%, #FFF);
+  color: color-mix(in srgb, var(--card-coat) 90%, #111);
+}
+
+.tc-art {
+  width: 100%;
+  aspect-ratio: 4 / 4.35;
+  overflow: hidden;
+  position: relative;
+  background: var(--bg-subtle);
+}
+.tc-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.tc-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.04);
+  pointer-events: none;
+}
+
+.tc-foot {
+  padding: 8px 8px 9px;
+  background: #FFF;
+  border-top: 1px solid color-mix(in srgb, var(--card-coat) 18%, transparent);
+}
+.tc-name-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+}
+.tc-name-row strong {
+  font-size: 14px;
+  font-weight: 900;
+  color: #111;
+  letter-spacing: 0.2px;
+}
+.tc-name-row span {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.tc-sub-row {
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.tc-breed {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+.tc-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.tc-pip {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--card-coat);
+  opacity: 0.82;
+}
+.tc-pip.dim {
+  opacity: 0.22;
+}
 
 /* 30种纯猫圆徽章墙 */
 .breed-wall {
@@ -859,19 +970,54 @@ img { display: block; max-width: 100%; }
 .bw-name { font-size: 11.5px; font-weight: 700; color: #1A1A1A; line-height: 1.25; }
 .bw-item.locked .bw-name { color: var(--ink-3); font-weight: 500; }
 
-/* 猫卡详情页 */
+/* 猫卡详情页（实体集卡大卡视觉） */
 .cat-detail-wrap { padding: 8px 16px 24px; }
 .cd-polaroid {
-  background: #FFF;
+  --card-coat: #8A8A8E;
+  --card-accent: #F6F5F2;
+  position: relative;
+  background: linear-gradient(155deg, #FFFFFF 0%, var(--card-accent) 100%);
   border-radius: 22px;
-  padding: 12px 12px 16px;
-  border: 1px solid rgba(0,0,0,0.08);
-  box-shadow: 0 12px 32px rgba(0,0,0,0.06);
+  padding: 10px;
+  border: 1.5px solid color-mix(in srgb, var(--card-coat) 34%, rgba(0, 0, 0, 0.08));
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9);
   margin-bottom: 18px;
+  overflow: hidden;
 }
-.cd-polaroid img { width: 100%; aspect-ratio: 1 / 1; border-radius: 14px; object-fit: cover; margin-bottom: 12px; }
+.cd-polaroid::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(125deg, rgba(255,255,255,0.4) 0%, transparent 36%, rgba(255,255,255,0.14) 58%, transparent 78%);
+  pointer-events: none;
+  z-index: 2;
+}
+.cd-card-inner {
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid color-mix(in srgb, var(--card-coat) 22%, rgba(0, 0, 0, 0.06));
+  border-radius: 15px;
+  overflow: hidden;
+}
+.cd-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 13px;
+  background: linear-gradient(90deg, var(--card-accent) 0%, #FFF 100%);
+  border-bottom: 1px solid color-mix(in srgb, var(--card-coat) 16%, transparent);
+}
+.cd-polaroid .cd-card-photo {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  display: block;
+}
+.cd-card-body {
+  padding: 13px 13px 15px;
+  background: #FFF;
+}
 .cd-title { display: flex; justify-content: space-between; align-items: baseline; }
-.cd-title h2 { margin: 0; font-size: 21px; font-weight: 800; }
+.cd-title h2 { margin: 0; font-size: 21px; font-weight: 900; }
 .cd-meta-lines { margin-top: 8px; font-size: 12.5px; color: var(--ink-2); line-height: 1.65; }
 
 .cd-section-title { font-size: 13px; font-weight: 800; margin: 16px 0 8px; display: flex; justify-content: space-between; }
