@@ -1,5 +1,5 @@
 (function () {
-  const STORAGE_KEY = 'mowo_cat_unified_v9';
+  const STORAGE_KEY = 'mowo_cat_unified_v10';
 
   function deepClone(obj) { return JSON.parse(JSON.stringify(obj)); }
 
@@ -50,7 +50,7 @@
         title: p.title,
         body: p.body,
         image: p.image,
-        images: matchedPhoto && matchedPhoto.images ? deepClone(matchedPhoto.images) : [p.image],
+        images: p.images && p.images.length ? deepClone(p.images) : (matchedPhoto && matchedPhoto.images ? deepClone(matchedPhoto.images) : [p.image]),
         mediaType: matchedPhoto ? (matchedPhoto.mediaType || 'photo') : 'photo',
         duration: matchedPhoto ? (matchedPhoto.duration || '') : '',
         catIds: matchedPhoto && matchedPhoto.catIds ? deepClone(matchedPhoto.catIds) : (p.catId ? [p.catId] : []),
@@ -185,6 +185,9 @@
     // 原地拍立得建猫卡弹层（可从编辑页唤起，也可从发完后的详情页轻引导唤起）
     mintContext: null, // null | { source: 'compose' | 'post', recordId?, image, ai, name, breedId, ownership }
 
+    // 帖子详情当前多图页码
+    postSlideIdx: 0,
+
     // 猫记（小红书流）
     feedChannel: 'discover', // 'discover' | 'follow'
     followFilter: 'all', // 'all' | 'cats' | 'people'
@@ -230,6 +233,9 @@
   };
 
   const CAT_SILHOUETTE_SVG = '<svg width="32" height="32" viewBox="0 0 32 32" fill="currentColor"><path d="M7.5 11.2L9.8 5L14.1 8.5C15.3 8.1 16.7 8.1 17.9 8.5L22.2 5L24.5 11.2C26.2 13.1 27 15.6 26.5 18.4C25.8 22.9 21.6 26 16 26C10.4 26 6.2 22.9 5.5 18.4C5 15.6 5.8 13.1 7.5 11.2Z"/></svg>';
+  const LOCK_SVG = '<svg class="svg-lock-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="11" width="15" height="9.5" rx="2.5"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></svg>';
+  const SHARE_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>';
+  const MULTI_PHOTO_SVG = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="7.5" width="12.5" height="12.5" rx="2"/><path d="M8.5 7.5V5.5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2"/></svg>';
 
   const RECORD_TYPES = ['日常', '第一次', '生日/周年', '就医/疫苗', '节日'];
   const QUICK_TOPICS = ['日常', '睡姿', '干饭', '搞怪', '美照', '养猫心得', '偶遇'];
@@ -690,10 +696,13 @@
       <div class="phone-body">
         ${posts.length === 0 ? '<div class="empty-min">暂无匹配的猫咪笔记</div>' : `
           <div class="xhs-grid">
-            ${posts.map((post, idx) => `
+            ${posts.map((post, idx) => {
+              const imgCount = post.images && post.images.length ? post.images.length : 1;
+              return `
               <article class="xhs-card" data-action="open-post" data-record-id="${post.id}">
                 <div class="xhs-img-box ${idx % 3 === 0 ? 'tall' : 'sq'}">
                   <img src="${escapeHtml(post.image)}" alt="${escapeHtml(post.title || post.body)}" />
+                  ${imgCount > 1 ? `<span class="xhs-multi-badge">${MULTI_PHOTO_SVG}</span>` : ''}
                   ${post.mediaType === 'video' ? `<span class="video-dur-pill" style="right:6px;bottom:6px;padding:2px 7px;font-size:9.5px;">▶ ${escapeHtml(post.duration || '0:12')}</span>` : ''}
                 </div>
                 <div class="xhs-title">${escapeHtml(post.title || post.body)}</div>
@@ -707,7 +716,8 @@
                   </button>
                 </div>
               </article>
-            `).join('')}
+            `;
+            }).join('')}
           </div>
         `}
       </div>
@@ -750,7 +760,28 @@
           </div>
         ` : ''}
 
-        <img class="post-hero-photo" src="${escapeHtml(rec.image)}" alt="笔记配图" style="margin-top:${showMintNudge ? '10px' : '0'};" />
+        ${(() => {
+          const imgs = rec.images && rec.images.length ? rec.images : [rec.image];
+          const curIdx = Math.max(0, Math.min(ui.postSlideIdx || 0, imgs.length - 1));
+          if (imgs.length <= 1) {
+            return `<img class="post-hero-photo" src="${escapeHtml(imgs[0])}" alt="笔记配图" style="margin-top:${showMintNudge ? '10px' : '0'};" />`;
+          }
+          return `
+            <div class="post-carousel-wrap" style="margin-top:${showMintNudge ? '10px' : '0'};">
+              <div id="postCarouselTrack" class="post-carousel-track" data-total="${imgs.length}">
+                ${imgs.map((src, i) => `
+                  <div class="post-carousel-slide"><img src="${escapeHtml(src)}" alt="笔记配图 ${i + 1}" /></div>
+                `).join('')}
+              </div>
+              <span id="postCarouselCount" class="post-carousel-count">${curIdx + 1}/${imgs.length}</span>
+              ${curIdx > 0 ? '<button class="post-carousel-nav prev" data-action="post-slide-prev" type="button" aria-label="上一张">‹</button>' : ''}
+              ${curIdx < imgs.length - 1 ? '<button class="post-carousel-nav next" data-action="post-slide-next" type="button" aria-label="下一张">›</button>' : ''}
+              <div id="postCarouselDots" class="post-carousel-dots">
+                ${imgs.map((_, i) => `<span class="pc-dot ${i === curIdx ? 'active' : ''}"></span>`).join('')}
+              </div>
+            </div>
+          `;
+        })()}
         <div class="post-article">
           ${rec.title ? `<h1>${escapeHtml(rec.title)}</h1>` : ''}
           <p>${escapeHtml(rec.body)}</p>
@@ -842,7 +873,7 @@
         <div class="wx-m-media">
           ${inner}
           ${rec.mediaType === 'video' ? '<div class="wx-m-play"><span>▶</span></div>' : ''}
-          ${rec.visibility === 'private' ? '<span class="wx-m-lock">🔒</span>' : ''}
+          ${rec.visibility === 'private' ? `<span class="wx-m-lock">${LOCK_SVG}</span>` : ''}
         </div>
       `;
     }
@@ -1406,7 +1437,10 @@
       <div class="wx-statusbar"><span>18:08</span><span>5G 100%</span></div>
       <div class="wx-top-row">
         <button class="icon-btn-min" data-action="open-drawer" type="button" aria-label="更多">☰</button>
-        ${renderCapsule(false)}
+        <div class="top-right-group">
+          <button class="top-share-btn" data-action="share-profile" data-target-id="${me.id}" type="button" aria-label="分享主页">${SHARE_SVG}</button>
+          ${renderCapsule(false)}
+        </div>
       </div>
 
       <div class="phone-body">
@@ -1430,7 +1464,6 @@
             </div>
             <div class="ph-actions">
               <button class="ph-btn-ghost" data-action="open-edit-profile" type="button">编辑资料</button>
-              <button class="ph-btn-icon" data-action="share-profile" data-target-id="${me.id}" type="button" aria-label="分享主页">↗</button>
             </div>
           </div>
 
@@ -1453,7 +1486,7 @@
           <div class="profile-tabs-left">
             <button class="ptab-btn ${ui.profileSubTab === 'posts' ? 'active' : ''}" data-action="set-prof-sub" data-val="posts" type="button">猫记</button>
             <button class="ptab-btn ${ui.profileSubTab === 'cards' ? 'active' : ''}" data-action="set-prof-sub" data-val="cards" type="button">猫卡</button>
-            <button class="ptab-btn ${ui.profileSubTab === 'collects' ? 'active' : ''}" data-action="set-prof-sub" data-val="collects" type="button">收藏 <span style="font-size:10.5px;">🔒</span></button>
+            <button class="ptab-btn ${ui.profileSubTab === 'collects' ? 'active' : ''}" data-action="set-prof-sub" data-val="collects" type="button">收藏 ${LOCK_SVG}</button>
           </div>
           ${ui.profileSubTab === 'cards' ? `
             <button class="ptab-dex-badge" data-jump="dex-breeds" type="button">${litCount} / ${totalBreeds} ›</button>
@@ -1469,7 +1502,7 @@
                   <article class="xhs-card" data-action="${isPriv ? 'open-lightbox' : 'open-post'}" data-record-id="${rec.id}">
                     <div class="xhs-img-box ${idx % 2 === 0 ? 'sq' : 'tall'}">
                       <img src="${escapeHtml(rec.image)}" alt="猫记" />
-                      ${isPriv ? '<span class="xhs-lock-badge" title="仅自己可见">🔒</span>' : ''}
+                      ${isPriv ? `<span class="xhs-lock-badge" title="仅自己可见">${LOCK_SVG}</span>` : ''}
                     </div>
                     <div class="xhs-title">${escapeHtml(rec.title || rec.body)}</div>
                     <div class="xhs-meta"><span>${escapeHtml(rec.date)}</span><span>${isPriv ? '私密' : `♡ ${rec.likes}`}</span></div>
@@ -1519,7 +1552,10 @@
       <div class="wx-statusbar"><span>18:08</span><span>5G 100%</span></div>
       <div class="wx-top-row">
         <button class="icon-btn-min" data-action="back" type="button" style="font-size:20px;">‹</button>
-        ${renderCapsule(false)}
+        <div class="top-right-group">
+          <button class="top-share-btn" data-action="share-profile" data-target-id="${authorId}" type="button" aria-label="分享主页">${SHARE_SVG}</button>
+          ${renderCapsule(false)}
+        </div>
       </div>
 
       <div class="phone-body">
@@ -1543,7 +1579,6 @@
             </div>
             <div class="ph-actions">
               <button class="ph-btn-primary ${isFollowing ? 'following' : ''}" data-action="toggle-follow-author" data-author-id="${authorId}" type="button">${isFollowing ? '已关注' : '+ 关注'}</button>
-              <button class="ph-btn-icon" data-action="share-profile" data-target-id="${authorId}" type="button" aria-label="分享主页">↗</button>
             </div>
           </div>
 
@@ -2262,6 +2297,29 @@
         if (next) { next.focus(); next.setSelectionRange(pos, pos); }
       });
     }
+
+    const track = document.getElementById('postCarouselTrack');
+    if (track) {
+      const total = Number(track.dataset.total) || 1;
+      if (ui.postSlideIdx > 0) {
+        track.scrollTo({ left: ui.postSlideIdx * track.clientWidth, behavior: 'instant' });
+      }
+      let scrollTimer = null;
+      track.addEventListener('scroll', () => {
+        if (scrollTimer) clearTimeout(scrollTimer);
+        scrollTimer = setTimeout(() => {
+          const w = track.clientWidth || 1;
+          const idx = Math.max(0, Math.min(total - 1, Math.round(track.scrollLeft / w)));
+          if (idx !== ui.postSlideIdx) {
+            ui.postSlideIdx = idx;
+            const cnt = document.getElementById('postCarouselCount');
+            if (cnt) cnt.textContent = `${idx + 1}/${total}`;
+            const dots = document.querySelectorAll('#postCarouselDots .pc-dot');
+            dots.forEach((d, i) => d.classList.toggle('active', i === idx));
+          }
+        }, 60);
+      }, { passive: true });
+    }
   }
 
   // ===== 全局事件代理 =====
@@ -2574,7 +2632,16 @@
         render();
         break;
       case 'open-post':
+        ui.postSlideIdx = 0;
         pushView('post-detail', { recordId: target.dataset.recordId });
+        break;
+      case 'post-slide-prev':
+        ui.postSlideIdx = Math.max(0, (ui.postSlideIdx || 0) - 1);
+        render();
+        break;
+      case 'post-slide-next':
+        ui.postSlideIdx = (ui.postSlideIdx || 0) + 1;
+        render();
         break;
       case 'open-author': {
         e.stopPropagation();
