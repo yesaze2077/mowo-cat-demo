@@ -1,0 +1,602 @@
+// 偶遇猫卡。预设照片只用于演示候选排序，用户照片不上传、不读取位置、不推断身份。
+const CatEncounter = (() => {
+  const me = window.CAT_DATA.currentUser.id;
+  const demos = [0, 1, 2, 3].map((i) => './assets/encounter-' + i + '.jpg');
+  const views = ['正面', '侧面', '背影', '另一只'];
+  const known = {
+    cat_3: {
+      zone: 'west',
+      tokens: ['三花', '白鼻梁', '环纹尾巴'],
+      refs: [demos[1], demos[2], './assets/cat-calico.jpg']
+    },
+    cat_4: { zone: 'west', tokens: ['黑白', '白袜'], refs: [] },
+    community_calico: { zone: 'east', tokens: ['三花', '黑眼罩', '黑尾巴'], refs: [demos[3]] }
+  };
+  const cues = new Map([
+    [demos[0], ['三花', '白鼻梁', '环纹尾巴']],
+    [demos[1], ['三花', '环纹尾巴']],
+    [demos[2], ['三花']],
+    [demos[3], ['三花', '黑眼罩', '黑尾巴']],
+    ['./assets/cat-calico.jpg', ['三花', '白鼻梁']],
+    ['./assets/cat-tuxedo.jpg', ['黑白', '白袜']]
+  ]);
+  function community(s) {
+    return (s.community ||= [
+      {
+        id: 'community_calico',
+        name: '花卷',
+        serialNo: 'CAT-0816',
+        creatorId: 'u_azhe',
+        firstRecorder: '阿哲',
+        ownership: 'friend',
+        publicEncounter: true,
+        breedId: 'calico',
+        cover: demos[3],
+        feature: '右眼黑色斑块，黑尾巴。',
+        sourceLabel: '偶遇记录',
+        firstRecordDate: '2026-10-02',
+        aiMix: []
+      }
+    ]);
+  }
+  const shared = (c) => !!c && (c.publicEncounter === true || ['cat_3', 'cat_4'].includes(c.id));
+  function create(api) {
+    const {
+      ui,
+      state,
+      album,
+      getCat,
+      ico,
+      escapeHtml: h,
+      formatToday,
+      render,
+      changed,
+      showToast: toast,
+      openMint,
+      confirmMint,
+      switchTab,
+      publicRecord,
+      medical,
+      visiting
+    } = api;
+    const profiles = [me, 'u_xiaoman', 'u_azhe'];
+    const actor = (id) => album.actor(id || me);
+    const page = () => ui.viewStack.at(-1)?.params || {};
+    const catList = () => [...state().cats, ...community(state())].filter(shared);
+    const personal = (user, id) =>
+      album
+        .photos(state().records.filter((r) => r.authorId === user))
+        .filter((a) => (id ? a.cats.includes(id) : !a.cats.length));
+    const no = (c) => 'NO.' + h(c.serialNo.replace('CAT-', ''));
+    const traits = (c) => known[c.id]?.tokens || cues.get(c.cover) || [];
+    const img = (src, alt = '') => `<img alt="${h(alt)}" src="${h(src)}">`;
+    const btn = (a, label, v = '', cls = '', attrs = '') =>
+      `<button type="button" data-action="en-${a}" data-v="${h(v)}" class="${cls}" ${attrs}>${label}</button>`;
+    const line = (a, icon, label, v = '', tail = '') =>
+      btn(a, ico(icon, 20) + `<b>${label}</b><small>${tail}</small>` + ico('right', 15), v, 'en-line');
+    const modal = (kind, args = {}) => {
+      ui.modal = { type: 'encounter', payload: { kind, ...args } };
+      render();
+    };
+    const close = () => {
+      ui.modal = null;
+      render();
+    };
+    const sheetWrap = (title, body, foot = '') =>
+      `<div class="overlay-mask" data-action="en-close"><section data-stop="1" class="sheet-white en-sheet" role="dialog" aria-label="${title}"><div class="sheet-bar"></div><header><strong>${title}</strong>${btn('close', ico('close', 20), '', 'en-close', 'aria-label="关闭"')}</header><div class="en-scroll">${body}</div>${foot ? `<footer>${foot}</footer>` : ''}</section></div>`;
+    const primary = (a, label, v = '') => btn(a, label, v, 'en-primary');
+    const resolveUser = () => (page().screen === 'stories' ? page().user : ui.meet?.user || me);
+    const demo = (user = 'u_xiaoman', shot = 0) => ({ user, shot, zone: '', past: false });
+    const sample = () => (ui.meet ? demos[ui.meet.shot] : null);
+    const start = () => {
+      if (new URLSearchParams(location.search).get('meet') === '1') ui.meet = demo();
+    };
+    function launcher() {
+      return btn(
+        'demo',
+        ico('catface', 16) +
+          (ui.meet ? h(actor(ui.meet.user).nickname) + ' · 试拍' : '偶遇试拍') +
+          ico('down', 13),
+        '',
+        'cam-glass-pill en-launch'
+      );
+    }
+    function chooser(m) {
+      const mine = community(state()).filter((c) => c.creatorId === m.user && c.id !== 'community_calico');
+      const selected = (b) => 'aria-pressed="' + b + '"';
+      return sheetWrap(
+        '偶遇试拍',
+        `<div class="en-people">${profiles.map((id) => btn('person', h(actor(id).nickname), id, '', selected(m.user === id))).join('')}</div>
+ <div class="en-samples">${views.map((s, i) => btn('view', img(demos[i]) + s, i, '', selected(m.shot === i))).join('')}</div>
+ <div class="en-setting">${ico('date')}拍摄日期${btn('past', m.past ? '7 天前' : '今天')}${ico('down', 14)}</div>
+ ${m.past ? '' : `<div class="en-setting">${ico('tag')}模拟区域${btn('zone', m.zone ? (m.zone === 'west' ? '西区' : '东区') : '不使用')}${ico('down', 14)}</div>`}
+ ${pending(m.user)}${mine.map((c) => line('mycard', shared(c) ? 'card' : 'lock', h(c.name), c.id, no(c))).join('')}`,
+        `<div class="en-pair">${btn('exit', '退出试拍')}${primary('start', '去拍猫')}</div>`
+      );
+    }
+    // 模拟区域只做弱排序。多个候选时保留其他区域，绝不按距离直接确认或排除。
+    const seenCats = (user) =>
+      new Set(
+        state()
+          .records.filter((r) => r.authorId === user && !medical(r))
+          .flatMap((r) => r.catIds)
+      );
+    function ranked(src, user, zone = '', ctx = null, seenIds = seenCats(user)) {
+      const tokens = cues.get(src) || [];
+      const hits = catList()
+        .map((c) => {
+          const t = traits(c),
+            overlap = t.filter((v) => tokens.includes(v)).length;
+          const exact = src === c.cover;
+          const sameName = ctx?.name.trim() && ctx.name.trim().toLowerCase() === c.name.trim().toLowerCase();
+          const breed = ctx && ctx.breedId !== 'unknown' && ctx.breedId === c.breedId;
+          const seen = seenIds.has(c.id);
+          const score = Number(!!exact) * 6 + overlap * 2 + Number(!!sameName) * 4 + Number(!!breed);
+          const rank = score + (seen ? 0.3 : 0) + (zone && known[c.id]?.zone === zone ? 0.5 : 0);
+          return { c, rank, score };
+        })
+        .filter((a) => a.score > 0)
+        .sort((a, b) => b.rank - a.rank);
+      if (!ctx && hits[0]?.score >= 4 && hits[0].score - (hits[1]?.score || 0) >= 2) return [hits[0].c];
+      return hits.slice(0, 3).map((a) => a.c);
+    }
+    const short = (d) => (d ? d.replaceAll('-', '.') : '日期未记');
+    const delta = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
+    function lastMeeting(user, id, date, exclude) {
+      const a = personal(user, id).find((a) => a.r.id !== exclude && a.r.date && a.r.date <= date);
+      if (!a) return '';
+      const days = delta(a.r.date, date);
+      return `<div class="en-last">${img(a.src)}<div><b>${days ? '再次遇见' : '今天见过'} </b><small>上次遇见 · ${days ? days + ' 天前' : '同一天'}</small></div></div>`;
+    }
+    function row(c, action = 'compare', tip = '对比') {
+      return btn(
+        action,
+        `${img(c.cover)}<span><b>${h(c.name)}</b><small>${no(c)} · ${traits(c).slice(1).join(' · ') || h(c.firstRecorder) + ' 首建'}</small></span><em>${tip}${ico('right', 14)}</em>`,
+        c.id,
+        'en-row'
+      );
+    }
+    function suggest(c) {
+      if (!c.images.length || medical(c)) return '';
+      const user = c.user || me,
+        linked = c.catIds.map(getCat).filter(shared);
+      const src = c.images[c.index] || c.images[0];
+      const list = ranked(src, user, c.zone).filter((cat) => !c.rejected?.includes(cat.id));
+      const search = btn('search', ico('search', 14) + '找猫卡', '', 'en-text');
+      if (!c.demo && !linked.length && (!list.length || c.catIds.length)) return '';
+      if (linked.length)
+        return `<div class="en-suggest"><div class="en-title"><b>已关联</b>${search}</div>${linked.map((cat) => row(cat, 'unlink', '移除') + lastMeeting(user, cat.id, c.date, c.recordId)).join('')}</div>`;
+      if (!list.length || c.defer || c.catIds.length)
+        return c.demo || !c.catIds.length
+          ? `<div class="en-title"><b>${c.defer ? '稍后关联' : '偶遇猫咪'}</b>${search}</div>`
+          : '';
+      return `<div class="en-suggest"><div class="en-title"><b>${list.length === 1 ? '可能是它' : '相似猫咪'}</b>${search}</div>${list.map((cat) => row(cat)).join('')}</div>`;
+    }
+    function compare(m) {
+      const c = getCat(m.id),
+        refs = [
+          ...new Set([
+            ...(known[c.id]?.refs || []),
+            c.cover,
+            ...album
+              .photos(state().records.filter(publicRecord))
+              .filter((a) => a.cats.includes(c.id))
+              .map((a) => a.src)
+          ])
+        ].slice(0, 6);
+      const src =
+          refs[
+            m.angle ??
+              Math.max(
+                0,
+                refs.findIndex((s) => s !== m.src)
+              )
+          ] || refs[0],
+        guard = m.mode === 'mint';
+      const tile = (s, label, key) =>
+        btn('zoom', img(s, label) + `<span>${h(label)}${ico('search', 15)}</span>`, key, 'en-tile');
+      if (m.zoom)
+        return `<div class="overlay-mask en-zoom" data-action="en-unzoom"><button aria-label="返回对比">${ico('close', 24)}</button>${img(m.zoom === 'mine' ? m.src : src)}</div>`;
+      return sheetWrap(
+        guard ? '发现相似猫咪' : '是同一只猫吗？',
+        `<div class="en-vs">${tile(m.src, '我拍的', 'mine')}${tile(src, c.name, 'ref')}</div>
+ <div class="en-refs">${refs.map((s, i) => btn('angle', img(s), i, '', `aria-label="公开照片 ${i + 1}" aria-pressed="${src === s}"`)).join('')}</div>
+ <div class="en-id"><strong>${h(c.name)}</strong>${no(c)}<small>${h(c.firstRecorder)} 首建</small></div>
+ <div class="en-traits">${traits(c)
+   .map((t) => `<span>${t}</span>`)
+   .join('')}</div>
+ ${m.ids.length > 1 ? `<div class="en-next">${m.ids.map((id) => btn('candidate', img(getCat(id).cover) + h(getCat(id).name), id, '', `aria-pressed="${id === c.id}"`)).join('')}</div>` : ''}`,
+        `<div class="en-pair">${btn(guard ? 'override' : 'reject', guard ? '继续新建' : '不是它')}${primary('confirm', guard ? '关联已有猫卡' : '确认是它')}</div>${btn('later', guard ? '返回编辑' : '暂不确定', '', 'en-later')}`
+      );
+    }
+    function searchRows(m) {
+      const q = (m.q || '').toLowerCase().trim();
+      return (
+        catList()
+          .filter((c) => [c.name, c.serialNo, no(c), ...traits(c)].join(' ').toLowerCase().includes(q))
+          .map((c) => row(c))
+          .join('') || '<div class="en-empty">没有找到猫卡</div>'
+      );
+    }
+    function bind(root) {
+      const field = root.querySelector('#en-query');
+      if (field)
+        field.oninput = () => {
+          const m = ui.modal.payload;
+          m.q = field.value;
+          root.querySelector('.en-results').innerHTML = searchRows(m);
+        };
+    }
+    function guard(ctx) {
+      if (ctx.ownership !== 'encountered') return false;
+      const suggested = ranked(ctx.image, ctx.user, ctx.zone, ctx).map((c) => c.id);
+      const existing = (api.getRecord(ctx.recordId)?.catIds || []).filter((id) => shared(getCat(id)));
+      const ids = [...new Set([...existing, ...suggested])].slice(0, 3);
+      if (!ids.length) return false;
+      modal('compare', { mode: 'mint', ids, id: ids[0], src: ctx.image, user: ctx.user });
+      return true;
+    }
+
+    function pending(user = me) {
+      const n = personal(user).length;
+      return n
+        ? line(
+            'pending',
+            'album',
+            ui.albumCatId === 'unlinked' && ui.activeTab === 'album' ? '找猫卡' : '未关联',
+            user,
+            n + ' 张'
+          )
+        : '';
+    }
+    function story(p, items) {
+      if (!shared(getCat(p.id))) return '';
+      if (!p.own || visiting())
+        return `<div class="en-credit">${new Set(items.map((a) => a.r.authorId)).size} 人遇见 · ${items.length} 张公开照片</div>`;
+      const dates = [...new Set(items.map((a) => a.r.date).filter((d) => d && d <= formatToday()))];
+      if (!items.length) return '';
+      if (dates.length < 2)
+        return `<div class="en-title en-single"><b>${dates.length ? '初遇 · ' + short(dates[0]) : '日期未记'}</b><small>${dates.length ? '1 天 · ' : ''}${items.length} 张</small></div>`;
+      const gap = delta(dates[1], dates[0]);
+      const recent = items.find((a) => a.r.date === dates[0]),
+        prior = items.find((a) => a.r.date === dates[1]);
+      return `<section class="en-history">
+ <div class="en-title"><strong>再次遇见</strong><small>遇见 ${dates.length} 天 · ${items.length} 张</small></div>
+ <div class="en-moments"><div>${img(prior.src)}<span>上次 · ${short(prior.r.date)}</span></div><div>${img(recent.src)}<span>最近 · ${short(recent.r.date)}</span></div></div>
+ <div class="en-title"><small>初遇 · ${short(dates.at(-1))}</small><b>相隔 ${gap} 天</b></div></section>`;
+    }
+    function invite(cat, user = me) {
+      const label = !visiting() && personal(user, cat.id).length ? '再次遇见' : '我也遇见过它';
+      return btn('invite', ico('camera', 18) + label, cat.id, 'btn-black al-center');
+    }
+    function sheet(m) {
+      switch (m.kind) {
+        case 'demo':
+          return chooser(m);
+        case 'compare':
+          return compare(m);
+        case 'search':
+          return sheetWrap(
+            '找猫卡',
+            `<label class="en-query">${ico('search')}<input id="en-query" type="search" placeholder="猫名、编号或特征" autocomplete="off"></label><div class="en-results">${searchRows(m)}</div>`
+          );
+        case 'invite':
+          return sheetWrap(
+            h(getCat(m.id).name),
+            line('camera', 'camera', '拍一张') +
+              line('upload', 'album', '从手机相册选择') +
+              line('library', 'tiles', '从 MOWO 相册选择')
+          );
+        case 'saved':
+          return sheetWrap(
+            publicRecord(m.r) ? '已公开发布' : '已私密保存',
+            `<div class="en-saved">${img(m.r.image)}<b>${h(m.r.authorName)} · ${short(m.r.date)}</b></div>` +
+              line('search', 'search', '关联已有猫卡') +
+              line('mint', 'card', '新建猫卡'),
+            primary('close', '完成')
+          );
+        case 'pending':
+        case 'library': {
+          const pick = m.kind === 'library',
+            items = personal(m.user),
+            seen = seenCats(m.user);
+          return sheetWrap(
+            pick ? '选择未关联照片' : '未关联',
+            items.length
+              ? items
+                  .map((a) => {
+                    const best = pick ? null : ranked(a.src, m.user, '', null, seen)[0];
+                    const note = pick
+                      ? publicRecord(a.r)
+                        ? '公开'
+                        : '仅自己可见'
+                      : best
+                        ? '可能是 ' + h(best.name)
+                        : '找猫卡';
+                    return btn(
+                      pick ? 'toggle' : 'review',
+                      img(a.src) +
+                        `<span><b>${note}</b><small>${short(a.r.date)} · ${h(a.r.authorName)}</small></span>${pick ? `<i>${m.selected.includes(a.key) ? ico('check', 16) : ''}</i>` : ico('right', 16)}`,
+                      a.key,
+                      'en-row',
+                      `aria-pressed="${m.selected.includes(a.key)}"`
+                    );
+                  })
+                  .join('')
+              : '<div class="en-empty">没有未关联的照片</div>',
+            pick && items.length
+              ? primary('apply', '关联到' + h(getCat(m.id).name) + ' · ' + m.selected.length)
+              : ''
+          );
+        }
+      }
+    }
+    // 逐图更新映射与记录索引。未勾选的同帖照片、可见范围和作者保持原值。
+    function changeLinks(user, id, keys, remove = false) {
+      if (!shared(getCat(id)) || !keys.length) return false;
+      const allowed = personal(user, remove ? id : null).filter((a) => keys.includes(a.key));
+      if (allowed.length !== keys.length) return false;
+      const touched = new Set(allowed.map((a) => a.r));
+      const records = state().records.map((r) => {
+        if (!touched.has(r)) return r;
+        const photoCats = Object.fromEntries(
+          album
+            .photos([r])
+            .map((a) => [a.key, !keys.includes(a.key) ? a.cats : remove ? a.cats.filter((k) => k !== id) : [id]])
+        );
+        return { ...r, photoCats, catIds: [...new Set(Object.values(photoCats).flat())] };
+      });
+      const drafts = (state().drafts || []).map((d) => {
+        const next = records.find((r) => r.id === d.recordId);
+        if (!next || !touched.has(api.getRecord(d.recordId))) return d;
+        return { ...d, catIds: next.catIds };
+      });
+      return album.save({ records, drafts });
+    }
+    function showStories(user, id, own = true) {
+      ui.modal = null;
+      ui.mintContext = null;
+      const p = page();
+      if (p.screen === 'stories' && p.id === id && p.user === user) {
+        p.own = own;
+        render();
+      } else album.openStories(id, user, own);
+    }
+    function done(rec) {
+      const id = rec.catIds.find((id) => shared(getCat(id)));
+      if (medical(rec) || (!ui.meet && !id)) return false;
+      if (!ui.meet && rec.catIds.length !== 1) return false;
+      const demoState = ui.meet;
+      switchTab('camera');
+      if (demoState) ui.meet = { ...demoState, past: false };
+      if (id) {
+        showStories(rec.authorId, id, !publicRecord(rec));
+        toast(publicRecord(rec) ? '已公开发布' : '已私密保存');
+      } else modal('saved', { r: rec, mode: 'record', src: rec.image, user: rec.authorId });
+      return true;
+    }
+    function link(m) {
+      const cat = getCat(m.id);
+      if (!shared(cat)) return;
+      if (m.mode === 'compose') {
+        const c = ui.compose;
+        if (!c || medical(c)) return;
+        c.catIds = [...new Set([...(c.demo ? [] : c.catIds), m.id])];
+        c.defer = false;
+        ui.modal = null;
+        changed();
+        return;
+      }
+      if (m.mode === 'mint') {
+        const ctx = ui.mintContext;
+        if (!ctx || ctx.user !== m.user) return;
+        if (!ctx.recordId) {
+          ui.modal = ui.mintContext = null;
+          api.editRecord({ images: ctx.images, cats: [m.id] });
+          return;
+        }
+        const r = api.getRecord(ctx.recordId);
+        if (!r || r.authorId !== m.user || medical(r)) return;
+        if (!r.catIds.includes(m.id) && !api.attachCats([r], [m.id])) return toast('关联失败，请重试');
+        if (ui.albumCatId === 'unlinked') ui.albumCatId = 'all';
+      } else if (!changeLinks(m.user, m.id, m.keys || album.photos([m.r]).map((a) => a.key))) return;
+      showStories(m.user, m.id);
+      toast('已关联' + cat.name);
+    }
+    function action(a, v) {
+      const m = ui.modal?.payload,
+        c = ui.compose;
+      switch (a) {
+        case 'mycard':
+          if (getCat(v)?.creatorId === m.user) return showStories(m.user, v);
+          return;
+        case 'demo':
+          return modal('demo', ui.meet || demo());
+        case 'person':
+          m.user = v;
+          break;
+        case 'view':
+          m.shot = Number(v);
+          break;
+        case 'past':
+          m.past = !m.past;
+          if (m.past) m.zone = '';
+          break;
+        case 'zone':
+          if (m.past) return;
+          m.zone = m.zone === 'west' ? 'east' : m.zone ? '' : 'west';
+          break;
+        case 'start': {
+          const { user, shot, zone, past } = m;
+          ui.meet = { user, shot, zone, past };
+          ui.shootCat = null;
+          ui.lastShot = null;
+          ui.keepShooting = false;
+          return close();
+        }
+        case 'exit':
+          return switchTab('camera');
+        case 'close':
+          return close();
+        case 'pending':
+          return modal('pending', { user: v, selected: [] });
+        case 'review': {
+          const item = personal(m.user).find((i) => i.key === v);
+          if (!item) return;
+          const ids = ranked(item.src, m.user).map((c) => c.id);
+          return modal(ids.length ? 'compare' : 'search', {
+            mode: 'record',
+            src: item.src,
+            user: m.user,
+            keys: [v],
+            ids,
+            id: ids[0]
+          });
+        }
+        case 'lookup':
+          return modal('search', { mode: 'mint', src: ui.mintContext.image, user: ui.mintContext.user });
+        case 'search':
+          return m?.kind === 'saved'
+            ? modal('search', { mode: 'record', user: m.user, r: m.r, src: m.src })
+            : modal('search', { mode: 'compose', src: c.images[c.index] || c.images[0], user: c.user });
+        case 'compare': {
+          const fromSearch = m?.kind === 'search';
+          const src = fromSearch ? m.src : c.images[c.index] || c.images[0];
+          const ids = fromSearch
+            ? [v]
+            : ranked(src, c.user, c.zone)
+                .map((a) => a.id)
+                .filter((id) => !c.rejected?.includes(id));
+          return modal('compare', {
+            mode: fromSearch ? m.mode : 'compose',
+            src,
+            id: v,
+            ids,
+            user: fromSearch ? m.user : c.user,
+            keys: m?.keys,
+            r: m?.r
+          });
+        }
+        case 'angle':
+          m.angle = +v;
+          break;
+        case 'zoom':
+          m.zoom = v;
+          break;
+        case 'unzoom':
+          m.zoom = null;
+          break;
+        case 'candidate':
+          m.id = v;
+          m.angle = null;
+          break;
+        case 'later':
+          if (m.mode === 'compose') {
+            ui.modal = null;
+            c.defer = true;
+            return changed();
+          }
+          return close();
+        case 'reject': {
+          if (m.mode === 'compose') {
+            (c.rejected ||= []).push(m.id);
+            changed(false);
+          }
+          m.ids = m.ids.filter((id) => id !== m.id);
+          if (!m.ids.length) {
+            if (m.mode === 'record')
+              return modal('search', { user: m.user, mode: m.mode, src: m.src, r: m.r, keys: m.keys });
+            return close();
+          }
+          m.id = m.ids[0];
+          m.angle = null;
+          break;
+        }
+        case 'confirm':
+          return link(m);
+        case 'override':
+          ui.modal = null;
+          return confirmMint(true);
+        case 'unlink':
+          c.catIds = c.catIds.filter((id) => id !== v);
+          return changed();
+        case 'mint':
+          return openMint(m.r.images, m.r.id);
+        case 'invite': {
+          if (!shared(getCat(v))) return;
+          const user = visiting() ? me : page().screen === 'stories' ? resolveUser() : me;
+          if (visiting()) {
+            switchTab('camera');
+            album.openStories(v, user);
+          }
+          return modal('invite', { id: v, user });
+        }
+        case 'camera': {
+          const { user, id } = m;
+          switchTab('camera');
+          ui.shootCat = id;
+          ui.meet = demo(user, id === 'cat_3' ? 1 : 0);
+          break;
+        }
+        case 'upload':
+          if (page().screen !== 'stories') album.openStories(m.id, m.user);
+          else close();
+          return album.choose();
+        case 'library':
+          return modal('library', { id: m.id, user: m.user, selected: [] });
+        case 'toggle': {
+          m.selected = m.selected.includes(v) ? m.selected.filter((k) => k !== v) : [...m.selected, v];
+          const body = document.querySelector('#appRoot .en-scroll'),
+            top = body.scrollTop;
+          render();
+          document.querySelector('#appRoot .en-scroll').scrollTop = top;
+          return;
+        }
+        case 'apply':
+          if (!m.selected.length) return toast('请选择照片');
+          if (changeLinks(m.user, m.id, m.selected)) {
+            showStories(m.user, m.id);
+            toast('已关联 ' + m.selected.length + ' 张');
+          }
+          return;
+        case 'detach': {
+          const p = page();
+          if (visiting() || !p.own || p.screen !== 'stories') return;
+          const keys = personal(p.user, p.id)
+            .filter((a) => a.r.id === v)
+            .map((a) => a.key);
+          if (changeLinks(p.user, p.id, keys, true)) {
+            render();
+            toast('已取消关联');
+          }
+          return;
+        }
+        case 'public':
+          ui.mintContext.publicEncounter = !ui.mintContext.publicEncounter;
+          break;
+      }
+      render();
+    }
+
+    return {
+      start,
+      launcher,
+      sample,
+      guard,
+      action,
+      sheet,
+      bind,
+      suggest,
+      invite,
+      story,
+      pending,
+      done,
+      actor,
+      showStories,
+      personal,
+      shared,
+      btn
+    };
+  }
+  return { create, community, shared };
+})();

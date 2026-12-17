@@ -46,7 +46,7 @@ const CatAlbum = (() => {
     };
     const activeCat = () => getCat(ui.albumCatId);
     const catOptions = () =>
-      state().cats.filter(
+      [...state().cats,...CatEncounter.community(state()).filter(c=>api.encounter().personal(me.id,c.id).length)].filter(
         (c) =>
           c.ownership !== 'friend' ||
           state().records.some((r) => mine(r) && !medical(r) && r.catIds.includes(c.id))
@@ -239,7 +239,7 @@ const CatAlbum = (() => {
     function home({ cat, entries, memories, story, board }) {
       const list = filter(photos(entries), ui.albumCatId);
       const all = [{ id: 'all', name: '全部' }, ...catOptions()];
-      if (state().records.some((r) => mine(r) && !medical(r) && !r.catIds.length))
+      if (ownPhotos().some(a=>!a.cats.length))
         all.push({ id: 'unlinked', name: '未关联' });
       const count = list.length;
       const days = cat && calcDaysTogether(cat.homeDate);
@@ -291,6 +291,7 @@ const CatAlbum = (() => {
                   .join('')}</div>`
               : ''
           }
+          ${!active && !board && ui.albumCatId==='unlinked' ? api.encounter().pending():''}
           ${ui.albumView === 'sets' ? sets(list, cat) : ui.albumView === 'story' ? story : calendar(list, cat)}
         </div>` +
         (active
@@ -326,6 +327,7 @@ const CatAlbum = (() => {
     const canRename = (cat) =>
       !!cat && !visiting() && creator(cat) === (page().screen === 'stories' ? page().user : me.id);
     function card(cat) {
+      if (cat.publicEncounter===false) return visiting() ? '' : `<div class="al-credit">${ico('lock',15)}仅自己可见 ${canRename(cat)?btn('rename',ico('pen',14)+'命名','',cat.id):''}</div>`;
       const list = filter(photos(publicFor(cat)), cat.id);
       return `<div class="al-credit">首建 · ${h(cat.firstRecorder)}${canRename(cat) ? `<span>${btn('receive', ico('send', 14) + '收集照片', '', cat.id)}${btn('rename', ico('pen', 14) + '命名', '', cat.id)}</span>` : ''}</div>
         ${btn('stories', `<strong>大家的故事</strong><span>${list.length} 张 ${ico('right', 16)}</span>`, 'al-card-link', cat.id)}
@@ -350,6 +352,13 @@ const CatAlbum = (() => {
           : publicFor(getCat(p.id));
       return filter(photos(records), p.id);
     }
+    // 可见范围按整条记录切换。猫卡只展示部分照片时，不能在这里把其他照片一起公开。
+    function canChangeScope(p, r) {
+      if (!r || visiting() || p.screen !== 'stories' || p.user !== r.authorId ||
+          r.origin !== 'card' || medical(r) || !r.catIds.includes(p.id) ||
+          getCat(p.id)?.publicEncounter===false) return false;
+      return publicRecord(r) || photos([r]).every(photo=>photo.cats.includes(p.id));
+    }
     function stories(p) {
       const cat = getCat(p.id),
         list = storyList(p);
@@ -361,14 +370,15 @@ const CatAlbum = (() => {
       const first = h(cat.firstRecorder);
       return (
         head(
-          '大家的故事',
-          visiting() ? '' : btn('actor', h(actor(p.user).nickname) + ico('down', 13), 'al-text')
+          cat.publicEncounter===false?'我的相遇':'大家的故事',
+          visiting() || cat.publicEncounter===false ? '' : btn('actor', h(actor(p.user).nickname) + ico('down', 13), 'al-text')
         ) +
         `<div class="phone-body al-body" data-scroll-key="stories-${cat.id}-${p.user}-${p.own}">
           <div class="al-intro">${image(cat.cover)}<div><strong>${h(cat.name)}</strong><small>${number(cat)} · ${first} 首建</small></div>
           ${canRename(cat) ? icon('rename', 'pen', '命名', cat.id) : ''}</div>
+          ${!p.own ? api.encounter().story(p,list) : ''}
           ${
-            visiting()
+            visiting() || cat.publicEncounter===false
               ? ''
               : tabs(
                   [
@@ -379,6 +389,7 @@ const CatAlbum = (() => {
                   'scope'
                 )
           }
+          ${p.own ? api.encounter().story(p,list) : ''}
           ${
             byRecord.size
               ? [...byRecord]
@@ -388,14 +399,15 @@ const CatAlbum = (() => {
             <small>${labelDate(r.date)}</small>${!publicRecord(r) ? ico('lock', 15) : ''}</div>
             ${r.title || r.body ? `<p>${h(r.title || r.body)}</p>` : ''}
             ${grid(items, 'shared', null)}
-            ${!visiting() && r.authorId === p.user && r.origin === 'card' ? btn('visibility', publicRecord(r) ? '转为私密' : '转为公开', 'al-text', r.id) : ''}
+            ${p.own && !visiting() && CatEncounter.shared(cat) && r.authorId===p.user ? api.encounter().btn('detach','取消关联',r.id,'al-text en-remove'):''}
+            ${canChangeScope(p,r) ? btn('visibility', publicRecord(r) ? '转为私密' : '转为公开', 'al-text', r.id) : ''}
           </article>`
                   )
                   .join('')
               : empty(p.own ? '还没有上传' : '还没有公开故事')
           }
         </div>` +
-        foot(btn('contribute', ico('plus') + '上传照片', 'btn-black al-center', cat.id))
+        foot(cat.publicEncounter===false?btn('back','完成','btn-black al-center'):CatEncounter.shared(cat) ? api.encounter().invite(cat,p.user) : btn('contribute', ico('plus') + '上传照片', 'btn-black al-center', cat.id))
       );
     }
     function viewer(p) {
@@ -938,8 +950,10 @@ const CatAlbum = (() => {
       render();
       if (message) toast(message);
     }
-    function openStories(id) {
-      if (getCat(id)) go('stories', { id, user: me.id, own: false, guest: false });
+    function openStories(id,user=me.id,own=false) {
+      const c=getCat(id);
+      if(!c || (c.publicEncounter===false && (visiting() || creator(c)!==user))) return;
+      go('stories', { id, user, own:(own || c.publicEncounter===false)&&!visiting(), guest: user!==me.id });
     }
     function showPhoto(list, key, shared = false) {
       const index = list.findIndex((p) => p.key === key);
@@ -1036,11 +1050,12 @@ const CatAlbum = (() => {
         case 'stories':
           return openStories(v);
         case 'user':
-          if (visiting()) return;
+          if (visiting() || getCat(p.id)?.publicEncounter===false || ![me.id,'u_xiaoman','u_azhe'].includes(v)) return;
           ui.modal = null;
           p.user = v;
           p.own = false;
           p.guest = v !== me.id;
+          if(ui.meet) ui.meet.user=v;
           break;
         case 'scope':
           if (visiting()) return;
@@ -1053,16 +1068,7 @@ const CatAlbum = (() => {
         case 'visibility':
         case 'change-scope': {
           const r = state().records.find((r) => r.id === v);
-          if (
-            visiting() ||
-            !r ||
-            p.screen !== 'stories' ||
-            p.user !== r.authorId ||
-            r.origin !== 'card' ||
-            medical(r) ||
-            !r.catIds.includes(p.id)
-          )
-            return;
+          if (!canChangeScope(p, r)) return;
           if (name === 'visibility') return modal('visibility', { visible: publicRecord(r), id: v });
           const visibility = publicRecord(r) ? 'private' : 'public';
           if (save({ records: state().records.map((item) => (item === r ? { ...r, visibility } : item)) })) {
@@ -1078,7 +1084,8 @@ const CatAlbum = (() => {
           if (!canRename(cat) || m?.id !== cat.id) return;
           const value = document.getElementById('al-name').value.trim();
           if (!value) return toast('请填写名字');
-          if (save({ cats: state().cats.map((c) => (c === cat ? { ...c, name: value } : c)) }))
+          const key = state().cats.includes(cat) ? 'cats' : 'community';
+          if (save({ [key]: state()[key].map((c) => (c === cat ? { ...c, name: value } : c)) }))
             finish('名字已更新');
           return;
         }
@@ -1291,7 +1298,7 @@ const CatAlbum = (() => {
       standalone,
       clear,
       removeItems,
-      photos,
+      photos, actor, save, choose, openStories,
       reset() {
         pause();
         clear();
@@ -1299,5 +1306,5 @@ const CatAlbum = (() => {
       }
     };
   }
-  return { create };
+  return { create, canName };
 })();

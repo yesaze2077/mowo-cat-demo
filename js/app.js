@@ -577,7 +577,7 @@
     u_linxi: { id: 'u_linxi', mowoId: 'CAT-66104', nickname: '林夕', avatarText: '林', color: '#B85D3B', city: '成都', bio: '德文卷毛猫家长，分享实用新手养猫经验。', followingPeople: 52, followingCats: 34, fans: 310, catIds: [], cardIds: ['cat_3', 'cat_5'] }
   };
 
-  function getCat(id) { return dataState.cats.find((c) => c.id === id) || null; }
+  function getCat(id) { return dataState.cats.find((c) => c.id === id) || CatEncounter.community(dataState).find(c=>c.id===id) || null; }
   function getRecord(id) { return dataState.records.find((r) => r.id === id) || null; }
 
   function isMyOrFamilyRecord(rec) {
@@ -700,6 +700,7 @@
   }
 
   function switchTab(tab) {
+    ui.meet = null;
     album.clear();
     stopLiveCamera();
     ui.live = false;
@@ -721,6 +722,8 @@
   function saveDraft() {
     clearTimeout(draftTimer);
     const c = ui.compose;
+    // 试拍的其他示例身份不会进入主账号的草稿箱。
+    if (c?.user && c.user !== window.CAT_DATA.currentUser.id) return true;
     if (!c?.dirty || !['compose', 'extra-camera'].includes(topView())) return true;
     const { dirty, ...draft } = c;
     const previous = dataState.drafts || [];
@@ -756,12 +759,16 @@
     const src = draft || record;
     const locked = health || medical(record) || !!draft?.locked;
     const isHealth = locked || medical(src);
-    const availableIds = (isHealth ? myCatsFor(true) : dataState.cats).map(cat => cat.id);
+    const trial = !src && !isHealth && ui.meet;
+    const availableIds = (isHealth ? myCatsFor(true) : [...dataState.cats, ...CatEncounter.community(dataState)]).map(cat => cat.id);
     const chosen = (src?.catIds || cats).filter(id => availableIds.includes(id));
     ui.capturedNow = captured;
     ui.compose = {
       id: draft?.id || 'dr_' + Date.now(),
       recordId: record?.id || null,
+      user: trial?.user || window.CAT_DATA.currentUser.id,
+      zone: captured && !ui.live && !trial?.past ? trial?.zone : '',
+      demo: !!trial,
       images: (src?.images || images).slice(0, 4),
       index: draft?.index || 0,
       mediaType: src?.mediaType || 'photo',
@@ -773,7 +780,7 @@
       healthType: src?.healthType || kind,
       weightKg: src?.weightKg ?? '',
       locked,
-      date: src?.date ?? formatToday(),
+      date: src?.date ?? (trial?.past && captured ? new Date(Date.parse(formatToday()) - 7*86400000).toISOString().slice(0,10) : formatToday()),
       publish: !isHealth && (publish || !!draft?.publish || (!draft && publicRecord(record))),
       dirty: !src && images.length > 0
     };
@@ -810,11 +817,11 @@
     if (!c.images.length && !(health && (c.body.trim() || c.title.trim() || weighing))) {
       return showToast(health ? '请填写记录或添加照片' : '请添加照片');
     }
-    const me = window.CAT_DATA.currentUser;
+    const me = encounter.actor(c.user);
     const rec = {
       ...(old || {
         id: 'rec_' + Date.now(), authorId: me.id, authorName: me.nickname,
-        authorAvatar: me.avatarText, authorColor: '#111111', likes: 0, liked: false,
+        authorAvatar: me.avatarText, authorColor: me.color || '#111111', likes: 0, liked: false,
         collects: 0, collected: false, comments: [], duration: ''
       }),
       title: c.title.trim(), body: c.body.trim(), tags: [...c.tags],
@@ -826,6 +833,7 @@
       healthType: health ? c.healthType : '',
       visibility: publish ? 'public' : 'private'
     };
+    if (!old && (c.demo || c.catIds.some(id=>CatEncounter.shared(getCat(id))))) rec.origin = 'card';
     if (old) {
       const changedCats = old.catIds.join() !== c.catIds.join();
       rec.photoKeys = rec.images.map(src => {
@@ -861,6 +869,7 @@
       render();
       return;
     }
+    if (!old && !health && encounter.done(rec)) return;
     if (!publish) return showSaved(rec);
     ui.keepShooting = false;
     ui.lastShot = null;
@@ -902,14 +911,17 @@
     const preset = window.CAT_DATA.cameraPresets.find(p => p.image === images[0]);
     ui.mintContext = {
       source: recordId ? 'post' : 'direct', recordId,
-      images, image: images[0], name: '', ownership: '',
-      breedId: breedId || preset?.aiHintBreedId || 'unknown'
+      user: getRecord(recordId)?.authorId || window.CAT_DATA.currentUser.id,
+      publicEncounter: publicRecord(getRecord(recordId)) || false,
+      images, image: images[0], name: '', ownership: getRecord(recordId) && !mine(getRecord(recordId)) ? 'encountered' : '',
+      breedId: breedId || preset?.aiHintBreedId || (images[0].includes('./assets/encounter-') ? 'calico' : 'unknown')
     };
     render();
   }
 
   // 未提交前只列出同图或同名候选，避免把同品种的两只猫自动合并。
   function matchingCards(ctx) {
+    if (ctx.user !== window.CAT_DATA.currentUser.id) return [];
     const name = ctx.name.trim().toLowerCase();
     const rec = getRecord(ctx.recordId);
     return myCatsFor(false).filter(cat =>
@@ -961,11 +973,14 @@
     showToast(`已关联${getCat(id).name}`);
   }
 
-  function confirmMint() {
+  function confirmMint(override = false) {
     const ctx = ui.mintContext;
     if (!ctx?.ownership) return showToast('请选择我的猫或偶遇');
     const rec = getRecord(ctx.recordId);
-    if (ctx.recordId && (!mine(rec) || medical(rec))) return;
+    if (ctx.recordId && (!rec || rec.authorId !== ctx.user || medical(rec))) return;
+    const own = ctx.user === window.CAT_DATA.currentUser.id;
+    if (!own && ctx.ownership !== 'encountered') return;
+    if (!override && encounter.guard(ctx)) return;
     const breed = getBreed(ctx.breedId);
     const cat = {
       id: 'cat_' + Date.now(),
@@ -973,20 +988,23 @@
       name: ctx.name.trim() || '未命名', breedId: breed.id,
       ownership: ctx.ownership, sourceLabel: ctx.ownership === 'owned' ? '我家主子' : '偶遇记录',
       birthDate: '', homeDate: '', gender: '', feature: breed.tagline,
-      cover: ctx.image, creatorId: window.CAT_DATA.currentUser.id, firstRecorder: dataState.profile.nickname,
+      cover: ctx.image, creatorId: ctx.user, firstRecorder: encounter.actor(ctx.user).nickname,
+      ...(ctx.ownership === 'encountered' ? {publicEncounter:ctx.publicEncounter} : {}),
       firstRecordDate: rec?.date || formatToday(), fromFriend: null, status: 'alive', aiMix: []
     };
     const firstBreed = breed.id !== 'unknown' && !getLitBreedMap()[breed.id];
-    dataState.cats.unshift(cat);
+    const destination=own ? dataState.cats : CatEncounter.community(dataState);
+    destination.unshift(cat);
     dataState.nextSerial++;
     if (!attachCats(rec ? [rec] : [], [cat.id])) {
-      dataState.cats.shift();
+      destination.shift();
       dataState.nextSerial--;
       return showToast('建卡失败，请检查本地空间后重试');
     }
     if (ui.albumCatId === 'unlinked') ui.albumCatId = 'all';
     ui.mintContext = null;
     if (rec && ui.activeTab === 'album' && !topView()) ui.focusRecord = rec.id;
+    if (!own) { encounter.showStories(ctx.user,cat.id); return showToast('已生成猫卡'); }
     ui.modal = { type: 'minted', payload: { cat, firstBreed } };
     render();
   }
@@ -1057,7 +1075,10 @@
   const album = CatAlbum.create({ui, state: () => dataState, getCat, mine, medical, publicRecord,
     isMyOrFamilyRecord, visiting, ico, escapeHtml, renderCapsule, renderMinTabbar, formatToday,
     calcCatAgeLabel, calcDaysTogether, render, showToast, saveState, popView, pushView,
-    openMint, profiles: AUTHOR_PROFILES});
+    openMint, profiles: AUTHOR_PROFILES, encounter:()=>encounter});
+  const encounter = CatEncounter.create({ui, state:()=>dataState, album, getCat, getRecord, ico,
+    escapeHtml, formatToday, render, changed, showToast, openMint, confirmMint, switchTab,
+    publicRecord, medical, visiting, attachCats, editRecord});
   const archive = CatArchive.create({
     getCat, getBreed, records: () => dataState.records, mine, visiting, escapeHtml,
     ico, renderCapsule, calcDaysTogether, calcCatAgeLabel, formatToday,
@@ -1070,12 +1091,13 @@
     const extra = !forBoard && topView() === 'extra-camera';
     const live = !forBoard && ui.live;
     const cat = !extra && getCat(ui.shootCat);
-    const sample = cat?.cover && !ui.directCard ? cat.cover : getCurrentPreset().image;
-    const thumb = dataState.records.find(r => mine(r) && r.image && !medical(r))?.image;
+    const sample = !extra && !forBoard && ui.meet && (!cat || cat.id==='cat_3') ? encounter.sample()
+      : cat?.cover && !ui.directCard ? cat.cover : getCurrentPreset().image;
+    const thumb = dataState.records.find(r => (ui.meet ? r.authorId===ui.meet.user : mine(r)) && r.image && !medical(r))?.image;
     return `
       <div class="camera-full-screen">
         ${live ? `<video class="cam-bg-img ${ui.facing === 'user' ? 'front' : ''}" id="dailyVideo" autoplay playsinline muted></video>`
-          : `<img class="cam-bg-img sample" src="${escapeHtml(sample)}" alt="拍猫取景" />`}
+          : `<img class="cam-bg-img sample ${ui.meet && !forBoard ? 'en-camera' : ''}"  src="${escapeHtml(sample)}" alt="拍猫取景" />`}
         <div class="cam-vignette"></div>
         <div class="cam-fg">
           <div>
@@ -1092,6 +1114,7 @@
           <div>
             <div class="cam-bottom-dock">
               <div class="cam-quick-row">
+                ${!extra && !forBoard && !cat && !ui.directCard && !live && !ui.lastShot ? encounter.launcher() : ''}
                 ${!extra && !forBoard && ui.lastShot ? `<button class="cam-glass-pill last-shot" data-action="view-last-shot">${LOCK_SVG}已私密保存 ${ico('right', 15)}</button>` : ''}
                 <button class="cam-glass-pill call" data-action="play-cat-call">${ico('call', 17)}呼猫声</button>
               </div>
@@ -1114,7 +1137,7 @@
   function catChoices(c) {
     const health = medical(c);
     const cats = myCatsFor(health);
-    if (!health) cats.push(...dataState.cats.filter(cat=>cat.ownership==='friend'&&c.catIds.includes(cat.id)));
+    if (!health) cats.push(...c.catIds.map(getCat).filter(cat=>cat && !cats.includes(cat)));
     if (health) return { cats, group: [] };
     const history = dataState.records.filter(r => mine(r) && !medical(r) && r.catIds.length && r.id !== c.recordId);
     const recent = new Set(history.slice(0, 12).flatMap(r => r.catIds));
@@ -1143,7 +1166,8 @@
         <strong>${health ? '我的猫咪' : '关联猫咪'}</strong>
         ${showGroup ? `<button class="recent-group" data-action="recent-group" aria-label="上次同框 ${escapeHtml(group.map(id => getCat(id).name).join('、'))}">
           <span>${group.slice(0,3).map(id => `<img src="${escapeHtml(getCat(id).cover)}" alt=""/>`).join('')}</span>上次同框</button>` : ''}
-        ${cats.length > 3 ? `<button class="all-cats" data-action="choose-cats">全部 ${cats.length} ${ico('right', 13)}</button>` : ''}
+        ${!health && c.images.length && !showGroup && !c.catIds.some(id=>CatEncounter.shared(getCat(id))) ? encounter.btn('search',ico('search',14)+'找猫卡','','en-text') : ''}
+        ${cats.length > 3 ? `<button class="all-cats"  data-action="choose-cats">全部 ${cats.length} ${ico('right', 13)}</button>` : ''}
       </div>
       <div class="compose-cat-list">
         ${quick.map(cat => `<button class="ccat-chip ${c.catIds.includes(cat.id) ? 'active' : ''}" aria-pressed="${c.catIds.includes(cat.id)}" data-action="compose-toggle-cat" data-cat-id="${cat.id}">
@@ -1220,18 +1244,19 @@
           ${pub || c.title || (health && !weighing) ? `<input id="composeTitleInput" class="compose-title-input" value="${escapeHtml(c.title)}" placeholder="${health ? c.healthType + '项目' : '添加标题'}" />` : ''}
           <textarea id="composeBodyInput" class="compose-body-input" placeholder="${health ? '记录内容…' : '写点什么…'}">${escapeHtml(c.body)}</textarea>
           ${pub ? `<div class="compose-topic-row">${QUICK_TOPICS.map(t => `<button class="ct-pill ${c.tags.includes(t) ? 'active' : ''}" data-action="compose-toggle-topic" data-val="${t}"># ${t}</button>`).join('')}</div>` : ''}
-          ${fromHistory ? '' : catChips(c)}
+          <div id="en-suggest">${!health && !opts.forBoard ? encounter.suggest(c) : ''}</div>
+          ${fromHistory || c.demo || (!health && c.catIds.length===1 && CatEncounter.shared(getCat(c.catIds[0]))) ? '' : catChips(c)}
           ${health && !fromHistory ? `<div class="health-options">${CatArchive.kinds.map(item => `<button class="ct-pill ${c.healthType === item ? 'active' : ''}" data-action="health-type" data-val="${item}">${item}</button>`).join('')}</div>` : ''}
           <div class="record-options">
             <label class="compose-date-btn">${ico('date', 16)}${escapeHtml(date)}${ico('down', 14)}
               <input aria-label="记录日期" id="composeDateInput" type="date" ${health ? `max="${formatToday()}"` : ''} value="${escapeHtml(c.date)}" />
             </label>
-            ${c.locked ? `<span>${LOCK_SVG} 仅自己可见</span>` : `<label class="record-type">${ico('tag', 16)}${health ? '健康记录' : escapeHtml(c.milestone)}${ico('down', 14)}
+            ${c.demo ? `<span>${ico('profile',15)}${escapeHtml(encounter.actor(c.user).nickname)}</span>` : c.locked ? `<span>${LOCK_SVG} 仅自己可见</span>` : `<label class="record-type">${ico('tag', 16)}${health ? '健康记录' : escapeHtml(c.milestone)}${ico('down', 14)}
               <select id="composeType" aria-label="记录类型">${[...new Set([...RECORD_TYPES, c.milestone])].map(m => `<option value="${escapeHtml(m)}" ${m === c.milestone ? 'selected' : ''}>${CatArchive.isHealth(m) ? '健康记录' : escapeHtml(m)}</option>`).join('')}</select>
             </label>`}
           </div>
         </div>
-        ${!health && !pub && ui.capturedNow && !opts.forBoard ? `<div class="shoot-again-row">
+        ${!health && !pub && ui.capturedNow && !opts.forBoard && !c.demo ? `<div class="shoot-again-row">
           <button type="button" role="switch" aria-checked="${ui.keepShooting}" data-action="keep-shooting">保存后继续拍<span></span></button>
         </div>` : ''}
         <div class="compose-footer">
@@ -1264,8 +1289,10 @@
           </div>
         </div>
         <div class="pm-owner-pills">
-          ${['owned','encountered'].map(o => `<button class="pm-owner-btn ${ctx.ownership === o ? 'active' : ''}" aria-pressed="${ctx.ownership === o}" data-action="set-mint-own" data-val="${o}">${o === 'owned' ? '我的猫' : '偶遇'}</button>`).join('')}
+          ${(ctx.user===window.CAT_DATA.currentUser.id ? ['owned','encountered'] : ['encountered']).map(o => `<button class="pm-owner-btn ${ctx.ownership === o ? 'active' : ''}" aria-pressed="${ctx.ownership === o}" data-action="set-mint-own" data-val="${o}">${o === 'owned' ? '我的猫' : '偶遇'}</button>`).join('')}
         </div>
+        ${ctx.ownership==='encountered'?`<div class="en-mint-options"><button class="en-public" aria-pressed="${ctx.publicEncounter}" data-action="en-public">${ico(ctx.publicEncounter?'check':'lock',15)} ${ctx.publicEncounter?'公开猫卡与封面':'猫卡仅自己可见'}</button>
+          ${encounter.btn('lookup',ico('search',15)+'找猫卡','','en-public')}</div>`:''}
         <div class="mint-actions">
           <button data-action="close-mint-btn">取消</button>
           <button class="confirm-card" data-action="confirm-mint-card" ${ctx.ownership ? '' : 'disabled'}>生成猫卡</button>
@@ -1364,7 +1391,7 @@
   function renderPostDetailScreen(recordId, forBoard = false) {
     const rec = getRecord(recordId);
     if (!publicRecord(rec)) return renderFeedScreen(forBoard);
-    const linkedCats = (rec.catIds || []).map((id) => getCat(id)).filter(Boolean);
+    const linkedCats = (rec.catIds || []).map(getCat).filter(c=>c && (mine(rec) || c.publicEncounter!==false));
     const isMine = rec.authorId === window.CAT_DATA.currentUser.id;
     const isFollowing = dataState.followedAuthorIds.includes(rec.authorId);
 
@@ -1469,14 +1496,14 @@
   // ===== Tab 2：相册（由用户所有发帖/私密/就医记录，按每只猫自动归纳出的「故事线」时间序列 + 网格 + 顶部时光机） =====
   function renderAlbumScreen(forBoard = false, forceMemoryOverlay = false) {
     const myCats = dataState.cats.filter((c) => c.ownership !== 'friend');
-    const hasUnlinked = dataState.records.some(r => mine(r) && !r.catIds.length);
+    const hasUnlinked = encounter.personal(window.CAT_DATA.currentUser.id).length > 0;
     if (!hasUnlinked && ui.albumCatId === 'unlinked') ui.albumCatId = 'all';
     const unlinked = ui.albumCatId === 'unlinked';
     const selectedCat = ui.albumCatId === 'all' ? null : getCat(ui.albumCatId);
 
     // 核心：相册故事线 = 我和家人所有记录（发帖 + 私密 + 就医）按指定猫自动归集的时间序列！
     const entries = dataState.records
-      .filter((r) => isMyOrFamilyRecord(r) && (unlinked ? mine(r) && !r.catIds.length : !selectedCat || recordBelongsToCat(r, selectedCat.id)))
+      .filter((r) => isMyOrFamilyRecord(r) && (unlinked ? mine(r) && album.photos([r]).some(a=>!a.cats.length) : !selectedCat || recordBelongsToCat(r, selectedCat.id)))
       .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 
     const memories = unlinked ? [] : getDynamicMemories(selectedCat);
@@ -1732,7 +1759,7 @@
   // ===== 猫卡详情页（视角权限严格裁剪：主人看自家猫才显示档案与全量故事线；访客看他人猫一律隐藏档案与私密记录） =====
   function renderCatDetailScreen(catId, forBoard = false, visitorView = false) {
     const cat = getCat(catId);
-    if (!cat) return '<button class="empty-min" data-action="back">返回</button>';
+    if (!cat || (visitorView && cat.publicEncounter===false)) return '<button class="empty-min" data-action="back">返回</button>';
     const breed = getBreed(cat.breedId);
     const isOwnerView = (cat.ownership === 'owned') && !visitorView;
     const isFollowed = dataState.followedCatIds.includes(cat.id);
@@ -1785,9 +1812,9 @@
       </div>
 
       <div class="sticky-actions">
-        ${!isOwnerView ? `<button class="btn-icon-pill" data-action="toggle-follow-cat" data-cat-id="${cat.id}" type="button">${isFollowed ? '已追更' : '追更'}</button>` : ''}
-        <button class="btn-soft" data-action="share-cat" data-cat-id="${cat.id}" type="button">分享猫卡</button>
-        ${!visitorView && cat.ownership !== 'friend'
+        ${cat.publicEncounter!==false && !isOwnerView ? `<button class="btn-icon-pill" data-action="toggle-follow-cat" data-cat-id="${cat.id}" type="button">${isFollowed ? '已追更' : '追更'}</button>` : ''}
+        ${cat.publicEncounter!==false ? `<button class="btn-soft" data-action="share-cat" data-cat-id="${cat.id}" type="button">分享猫卡</button>` : ''}
+        ${CatEncounter.shared(cat) ? encounter.invite(cat) : !visitorView && cat.ownership !== 'friend'
           ? `<button class="btn-black" data-action="shoot-for-cat" data-cat-id="${cat.id}" type="button">记一笔</button>`
           : `<button class="btn-black" data-action="al-stories" data-v="${cat.id}" type="button">大家的故事</button>`
         }
@@ -2104,6 +2131,7 @@
       if (mem) html += renderTimeMachinePlayer(mem, ui.activeMemorySlide);
     }
 
+    if (ui.modal?.type==='encounter') return encounter.sheet(ui.modal.payload);
     if (ui.mintContext) return renderMintOverlay(ui.mintContext);
 
     if (ui.modal) {
@@ -2141,7 +2169,7 @@
             ${mine(rec) ? `<div class="light-actions" data-stop="1">
               <button data-action="open-edit-story" data-record-id="${rec.id}">${ico('pen')}编辑记录</button>
               ${!medical(rec) ? `<button data-action="open-mint-from-post" data-record-id="${rec.id}">${ico('card')}生成猫卡</button>
-                ${rec.catIds.length === 1 && CatAlbum.canName(getCat(rec.catIds[0])) ? `<button data-action="set-cover" data-record-id="${rec.id}">${ico('album')}设封面</button>` : ''}
+                ${rec.catIds.length === 1 && CatAlbum.canName(getCat(rec.catIds[0])) && (!CatEncounter.shared(getCat(rec.catIds[0])) || publicRecord(rec)) ? `<button data-action="set-cover" data-record-id="${rec.id}">${ico('album')}设封面</button>` : ''}
                 <button data-action="${priv ? 'publish-story' : 'toggle-record-vis'}" data-record-id="${rec.id}">${priv ? SHARE_SVG : LOCK_SVG}${priv ? '发猫记' : '转为私密'}</button>` : ''}
               <button data-action="confirm-del-record" data-record-id="${rec.id}">${ico('bin')}删除</button>
             </div>` : ''}
@@ -2168,7 +2196,7 @@
             </div>
             ${renderCollectibleCatCard(cat)}
             <div class="mint-actions">
-              <button data-action="share-cat" data-cat-id="${payload.cat.id}">分享猫卡</button>
+              ${cat.publicEncounter===false?'<span></span>':`<button data-action="share-cat" data-cat-id="${payload.cat.id}">分享猫卡</button>`}
               <button class="confirm-card" data-action="close-modal-btn">完成</button>
             </div>
           </div>
@@ -2853,6 +2881,7 @@
     const pageY = previous?.scrollTop;
     root.innerHTML = renderActivePhone();
     album.bind(root);
+    encounter.bind(root);
     if (archive.isPage(topView())) archive.bind(root, ui.viewStack.at(-1));
     const current = root.querySelector('[data-scroll-key]');
     if (previous && current?.dataset.scrollKey === previous.dataset.scrollKey) current.scrollTop = pageY;
@@ -2866,7 +2895,10 @@
           if (!track.isConnected || !track.clientWidth) return;
           const i = Math.round(track.scrollLeft / track.clientWidth);
           if (!track.children[i]) return;
-          ui.compose.index = i;
+          if (ui.compose.index !== i) {
+            ui.compose.index = i;
+            body.querySelector('#en-suggest').innerHTML=encounter.suggest(ui.compose);
+          }
           const count = body.querySelector('.photo-count');
           if (count) count.textContent = `${i+1} / ${track.children.length}`;
           body.querySelectorAll('.photo-thumb').forEach((el, k) => el.classList.toggle('selected', k === i));
@@ -2913,6 +2945,7 @@
     if (dateIn) {
       dateIn.addEventListener('change', (e) => {
         ui.compose.date = e.target.value || formatToday();
+        ui.compose.zone = '';
         changed();
       });
     }
@@ -3035,6 +3068,7 @@
     }
 
     const action = target.dataset.action;
+    if (action?.startsWith('en-')) return encounter.action(action.slice(3), target.dataset.v);
     if (action?.startsWith('al-')) {
       album.action(action.slice(3),target.dataset.v).catch(err => {
         console.error(err);
@@ -3075,6 +3109,7 @@
         render();
         break;
       case 'cycle-preset':
+        ui.meet=null;
         ui.live = false;
         ui.presetIdx = (ui.presetIdx + 1) % window.CAT_DATA.cameraPresets.length;
         ui.shootCat = null;
@@ -3217,7 +3252,7 @@
         break;
       case 'mint-photo':
         ui.mintContext.image = ui.mintContext.images[Number(target.dataset.idx)];
-        ui.mintContext.breedId = window.CAT_DATA.cameraPresets.find(p => p.image === ui.mintContext.image)?.aiHintBreedId || 'unknown';
+        ui.mintContext.breedId = window.CAT_DATA.cameraPresets.find(p => p.image === ui.mintContext.image)?.aiHintBreedId || (ui.mintContext.image.startsWith('./assets/encounter-') ? 'calico' : 'unknown');
         render();
         break;
       case 'close-mint':
@@ -3401,7 +3436,7 @@
       case 'set-cover': {
         const rec = getRecord(target.dataset.recordId);
         const cat = rec && rec.catIds[0] ? getCat(rec.catIds[0]) : null;
-        if (cat && CatAlbum.canName(cat) && mine(rec) && !medical(rec)) {
+        if (cat && CatAlbum.canName(cat) && mine(rec) && !medical(rec) && (!CatEncounter.shared(cat) || publicRecord(rec))) {
           cat.cover = rec.image;
           saveState();
           ui.modal = null;
@@ -3513,6 +3548,7 @@
         break;
       }
       case 'share-cat':
+        if (getCat(target.dataset.catId)?.publicEncounter===false) return;
         ui.modal = { type: 'share-cat', payload: { catId: target.dataset.catId } };
         render();
         break;
@@ -4095,6 +4131,6 @@
   window.addEventListener('hashchange', () => {
     if (location.hash.startsWith('#collect/') || document.body.classList.contains('al-standalone')) location.reload();
   });
-  if (!album.standalone()) render();
+  if (!album.standalone()) { encounter.start(); render(); }
   if (!storeReady) showToast('本机照片库不可用');
 })();
