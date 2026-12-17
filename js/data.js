@@ -461,15 +461,11 @@ window.CAT_DATA = {
       fromFriend: null,
       status: 'alive', // 'alive' | 'rainbow' (在喵星)
       passport: {
-        weight: '5.8 kg',
-        diet: '早晚各 40g 烘焙粮 · 冻干鸡肉作奖励 · 禁海鲜',
+        diet: '早晚各 40g 烘焙粮 · 冻干鸡肉作奖励',
+        avoid: '禁海鲜',
         personality: '超亲人但怕吸尘器；不爱被翻肚子，开罐头 1 秒闪现',
         careNote: '猫砂盆每日早晚各铲 1 次；饮水机满水即可',
         vetHospital: '杭州西溪猫科常驻诊所',
-        vaccines: [
-          { date: '2026-09-15', title: '猫三联年度加强', detail: '妙三多 · 抗体正常' },
-          { date: '2026-11-01', title: '体内外驱虫', detail: '大宠爱滴剂 · 体重 5.8kg' }
-        ]
       },
       aiMix: [
         { name: '中华田园橘猫', pct: 79 },
@@ -494,15 +490,10 @@ window.CAT_DATA = {
       fromFriend: null,
       status: 'alive',
       passport: {
-        weight: '3.4 kg',
         diet: '幼猫粮少食多餐 · 每日半支化毛膏 · 肠胃偏敏勿换粮',
         personality: '温柔软萌随便抱，陌生人进门会先躲沙发底 5 分钟',
         careNote: '长毛需隔日顺毛 3 分钟，防止腋下打结',
         vetHospital: '杭州西溪猫科常驻诊所',
-        vaccines: [
-          { date: '2026-07-20', title: '幼猫猫三联全套', detail: '妙三多 3 针 + 狂犬完成' },
-          { date: '2026-11-15', title: '体内外驱虫', detail: '海乐妙 + 爱沃克' }
-        ]
       },
       aiMix: [
         { name: '布偶猫', pct: 91 },
@@ -593,6 +584,12 @@ window.CAT_DATA = {
 
   // 初始相册故事线记录（支持：单图 / 多图分镜 / 短视频 / 文字手记 / 节日与里程碑印记）
   initialPhotos: [
+    { id: 'weight_1', catId: 'cat_1', date: '2026-11-01', healthType: '体重', weightKg: 5.8 },
+    { id: 'weight_2', catId: 'cat_2', date: '2026-11-15', healthType: '体重', weightKg: 3.4 },
+    { id: 'deworm_1', catId: 'cat_1', date: '2026-11-01', healthType: '驱虫', title: '体内外驱虫', note: '大宠爱滴剂' },
+    { id: 'deworm_2', catId: 'cat_2', date: '2026-11-15', healthType: '驱虫', title: '体内外驱虫', note: '海乐妙 + 爱沃克' },
+    { id: 'vaccine_1', catId: 'cat_1', date: '2026-09-15', healthType: '疫苗', title: '猫三联年度加强', note: '妙三多 · 抗体正常' },
+    { id: 'vaccine_2', catId: 'cat_2', date: '2026-07-20', healthType: '疫苗', title: '幼猫猫三联全套', note: '妙三多 3 针 + 狂犬完成' },
     {
       id: 'ph_1',
       catId: 'cat_1',
@@ -631,7 +628,8 @@ window.CAT_DATA = {
       images: ['./assets/cat-orange.jpg'],
       date: '2026-11-01',
       note: '年度体检和驱虫打卡，体重稳稳停在 5.8kg，牙齿和毛色都很健康。',
-      milestone: '🏥 疫苗/体检',
+      healthType: '就医',
+      title: '年度体检',
       tags: ['里程碑'],
       uploader: '椰子冻',
       linkedPostId: null
