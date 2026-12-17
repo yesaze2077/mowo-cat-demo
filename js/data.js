@@ -445,7 +445,7 @@ window.CAT_DATA = {
   // 初始已收录的真实猫咪档案 & 猫卡
   initialCats: [
     {
-      id: 'cat_1',
+      id: 'cat_1', creatorId: 'u_me',
       serialNo: 'CAT-0001',
       name: '阿橘',
       breedId: 'orange',
@@ -474,7 +474,7 @@ window.CAT_DATA = {
       ]
     },
     {
-      id: 'cat_2',
+      id: 'cat_2', creatorId: 'u_me',
       serialNo: 'CAT-0002',
       name: '年糕',
       breedId: 'ragdoll',
@@ -501,7 +501,7 @@ window.CAT_DATA = {
       ]
     },
     {
-      id: 'cat_3',
+      id: 'cat_3', creatorId: 'u_me',
       serialNo: 'CAT-0003',
       name: '三花妹妹',
       breedId: 'calico',
@@ -521,7 +521,7 @@ window.CAT_DATA = {
       ]
     },
     {
-      id: 'cat_4',
+      id: 'cat_4', creatorId: 'u_me',
       serialNo: 'CAT-0004',
       name: '奶糖',
       breedId: 'tuxedo',
@@ -541,7 +541,7 @@ window.CAT_DATA = {
       ]
     },
     {
-      id: 'cat_5',
+      id: 'cat_5', creatorId: 'u_xiaoman',
       serialNo: 'CAT-0005',
       name: '圆圆',
       breedId: 'british_silver',
@@ -561,7 +561,7 @@ window.CAT_DATA = {
       ]
     },
     {
-      id: 'cat_6',
+      id: 'cat_6', creatorId: 'u_azhe',
       serialNo: 'CAT-0006',
       name: '虎子',
       breedId: 'lihua',
@@ -919,7 +919,7 @@ window.CAT_DATA = {
 
   // 好友赠送体验包（用于 Demo 一键测试“好友把猫卡发给我”的完整闭环）
   incomingFriendGift: {
-    id: 'cat_gift_devon',
+    id: 'cat_gift_devon', creatorId: 'u_linxi',
     serialNo: 'CAT-0088',
     name: '卷卷',
     breedId: 'devon_rex',

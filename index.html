@@ -6,7 +6,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>MOWO · 纯猫记录与图鉴 Demo</title>
-  <link rel="stylesheet" href="./css/styles.css?v=16" />
+  <link rel="stylesheet" href="./css/styles.css?v=17" />
+  <link rel="stylesheet" href="./css/album.css?v=17" />
 </head>
 <body>
   <header class="proto-topbar">
@@ -49,13 +50,16 @@
   </main>
 
   <section id="boardStage" class="stage-board" style="display:none;"></section>
+  <input id="albumFiles" class="hidden-input" type="file" accept="image/*" multiple />
   <input id="realFileInput" class="hidden-input" type="file" accept="image/*" multiple />
   <input id="mintFileInput" class="hidden-input" type="file" accept="image/*" multiple />
   <input id="selfieFileInput" class="hidden-input" type="file" accept="image/*" />
   <input id="bondCatFileInput" class="hidden-input" type="file" accept="image/*" />
 
-  <script src="./js/data.js?v=16"></script>
-  <script src="./js/archive.js?v=16"></script>
-  <script src="./js/app.js?v=16"></script>
+  <script src="./js/data.js?v=17"></script>
+  <script src="./js/archive.js?v=17"></script>
+  <script src="./js/photo-store.js?v=17"></script>
+  <script src="./js/album.js?v=17"></script>
+  <script src="./js/app.js?v=17"></script>
 </body>
 </html>

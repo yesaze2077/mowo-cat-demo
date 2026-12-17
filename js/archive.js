@@ -190,7 +190,7 @@ const CatArchive = (() => {
             <div>${range('zoom','缩放',1,3,0.01,pic.zoom || 1)}
               ${range('x','水平',0,100,1,photoX(cat))}
               ${range('y','垂直',0,100,1,pic.y ?? 50)}</div></div>
-          ${field('名字', `<input name="name" value="${esc(cat.name)}" maxlength="16" required/>`)}
+          ${field('名字', `<input name="name" ${CatAlbum.canName(cat)?'':'readonly'} value="${esc(cat.name)}" maxlength="16" required/>`)}
           ${field('品种', select('breedId', cat.breedId, [getBreed('unknown'), ...window.CAT_DATA.breeds].map(b => [b.id,b.name.replace(/（.*?）/g,'')])))}
           ${field('性别', select('sex', sex, options(['公','母'])))}
           ${field('绝育', select('sterilized', sterilized, options(['已绝育','未绝育'])))}
@@ -316,7 +316,7 @@ const CatArchive = (() => {
         form.onsubmit = e => {
           e.preventDefault();
           if (inputs.photo.disabled) return;
-          const name = inputs.namedItem('name').value.trim();
+          const name = CatAlbum.canName(cat) ? inputs.namedItem('name').value.trim() : cat.name;
           if (!name) return showToast('请填写名字');
           const birthDate = inputs.birthDate.value, homeDate = inputs.homeDate.value;
           if (birthDate && homeDate && homeDate < birthDate) return showToast('到家日期不能早于出生日期');
