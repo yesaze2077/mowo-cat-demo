@@ -108,6 +108,7 @@ const CatArchive = (() => {
       const days = calcDaysTogether(cat.homeDate);
       const age = calcCatAgeLabel(cat.birthDate);
       const metrics = cat.status === 'rainbow' ? ['在喵星'] : [age, days ? `相伴 ${days} 天` : ''];
+      if(cat.adopted&&cat.firstRecordDate)metrics.unshift('初遇 '+fullDate(cat.firstRecordDate));
       const categories = kinds.map(kind => {
         const r = logs.find(item => item.healthType === kind);
         const summary = !r ? '未记录' : kind === '体重' ? weightText(r) || r.body : r.date ? fullDate(r.date) : '日期未记';

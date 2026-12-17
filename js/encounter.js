@@ -1,6 +1,6 @@
 // 偶遇猫卡。预设照片只用于演示候选排序，用户照片不上传、不读取位置、不推断身份。
 const CatEncounter = (() => {
-  const me = window.CAT_DATA.currentUser.id;
+  const user = () => window.CAT_DATA.currentUser.id;
   const demos = [0, 1, 2, 3].map((i) => './assets/encounter-' + i + '.jpg');
   const views = ['正面', '侧面', '背影', '另一只'];
   const known = {
@@ -39,7 +39,7 @@ const CatEncounter = (() => {
       }
     ]);
   }
-  const shared = (c) => !!c && (c.publicEncounter === true || ['cat_3', 'cat_4'].includes(c.id));
+  const shared = (c) => !!c && (c.ownership === 'encountered' || c.encounter === true);
   function create(api) {
     const {
       ui,
@@ -53,19 +53,18 @@ const CatEncounter = (() => {
       changed,
       showToast: toast,
       openMint,
-      confirmMint,
       switchTab,
       publicRecord,
       medical,
       visiting
     } = api;
-    const profiles = [me, 'u_xiaoman', 'u_azhe'];
-    const actor = (id) => album.actor(id || me);
+    const profiles = ['u_me', 'u_xiaoman', 'u_azhe'];
+    const actor = (id) => album.actor(id || user());
     const page = () => ui.viewStack.at(-1)?.params || {};
-    const catList = () => [...state().cats, ...community(state())].filter(shared);
+    const catList = () => state().cats;
     const personal = (user, id) =>
       album
-        .photos(state().records.filter((r) => r.authorId === user))
+        .photos(state().records.filter((r) => r.authorId === user && !r.sourceName && r.origin !== 'test'))
         .filter((a) => (id ? a.cats.includes(id) : !a.cats.length));
     const no = (c) => 'NO.' + h(c.serialNo.replace('CAT-', ''));
     const traits = (c) => known[c.id]?.tokens || cues.get(c.cover) || [];
@@ -85,11 +84,11 @@ const CatEncounter = (() => {
     const sheetWrap = (title, body, foot = '') =>
       `<div class="overlay-mask" data-action="en-close"><section data-stop="1" class="sheet-white en-sheet" role="dialog" aria-label="${title}"><div class="sheet-bar"></div><header><strong>${title}</strong>${btn('close', ico('close', 20), '', 'en-close', 'aria-label="关闭"')}</header><div class="en-scroll">${body}</div>${foot ? `<footer>${foot}</footer>` : ''}</section></div>`;
     const primary = (a, label, v = '') => btn(a, label, v, 'en-primary');
-    const resolveUser = () => (page().screen === 'stories' ? page().user : ui.meet?.user || me);
+
     const demo = (user = 'u_xiaoman', shot = 0) => ({ user, shot, zone: '', past: false });
     const sample = () => (ui.meet ? demos[ui.meet.shot] : null);
     const start = () => {
-      if (new URLSearchParams(location.search).get('meet') === '1') ui.meet = demo();
+      if (new URLSearchParams(location.search).get('meet') === '1') ui.meet = demo(user());
     };
     function launcher() {
       return btn(
@@ -102,7 +101,7 @@ const CatEncounter = (() => {
       );
     }
     function chooser(m) {
-      const mine = community(state()).filter((c) => c.creatorId === m.user && c.id !== 'community_calico');
+      const mine = m.user === user() ? catList().filter(shared) : [];
       const selected = (b) => 'aria-pressed="' + b + '"';
       return sheetWrap(
         '偶遇试拍',
@@ -110,7 +109,7 @@ const CatEncounter = (() => {
  <div class="en-samples">${views.map((s, i) => btn('view', img(demos[i]) + s, i, '', selected(m.shot === i))).join('')}</div>
  <div class="en-setting">${ico('date')}拍摄日期${btn('past', m.past ? '7 天前' : '今天')}${ico('down', 14)}</div>
  ${m.past ? '' : `<div class="en-setting">${ico('tag')}模拟区域${btn('zone', m.zone ? (m.zone === 'west' ? '西区' : '东区') : '不使用')}${ico('down', 14)}</div>`}
- ${pending(m.user)}${mine.map((c) => line('mycard', shared(c) ? 'card' : 'lock', h(c.name), c.id, no(c))).join('')}`,
+ ${m.user === user() ? pending(m.user) : ''}${mine.map((c) => line('mycard', shared(c) ? 'card' : 'lock', h(c.name), c.id, no(c))).join('')}`,
         `<div class="en-pair">${btn('exit', '退出试拍')}${primary('start', '去拍猫')}</div>`
       );
     }
@@ -121,92 +120,116 @@ const CatEncounter = (() => {
           .records.filter((r) => r.authorId === user && !medical(r))
           .flatMap((r) => r.catIds)
       );
-    function ranked(src, user, zone = '', ctx = null, seenIds = seenCats(user)) {
+    function ranked(src, user, zone = '', ctx = null, seenIds = seenCats(user), pool = catList()) {
       const tokens = cues.get(src) || [];
-      const hits = catList()
+      return pool
         .map((c) => {
-          const t = traits(c),
-            overlap = t.filter((v) => tokens.includes(v)).length;
-          const exact = src === c.cover;
-          const sameName = ctx?.name.trim() && ctx.name.trim().toLowerCase() === c.name.trim().toLowerCase();
-          const breed = ctx && ctx.breedId !== 'unknown' && ctx.breedId === c.breedId;
-          const seen = seenIds.has(c.id);
-          const score = Number(!!exact) * 6 + overlap * 2 + Number(!!sameName) * 4 + Number(!!breed);
-          const rank = score + (seen ? 0.3 : 0) + (zone && known[c.id]?.zone === zone ? 0.5 : 0);
-          return { c, rank, score };
+          const overlap = traits(c).filter((t) => tokens.includes(t)).length;
+          const exact = src === c.cover && src !== CardStore.blank;
+          const score =
+            (exact ? 6 : 0) +
+            overlap * 2 +
+            (ctx?.breedId && ctx.breedId !== 'unknown' && ctx.breedId === c.breedId ? 1 : 0);
+          return {
+            c,
+            score,
+            rank: score + (seenIds.has(c.id) ? 0.3 : 0) + (zone && known[c.id]?.zone === zone ? 0.5 : 0)
+          };
         })
-        .filter((a) => a.score > 0)
-        .sort((a, b) => b.rank - a.rank);
-      if (!ctx && hits[0]?.score >= 4 && hits[0].score - (hits[1]?.score || 0) >= 2) return [hits[0].c];
-      return hits.slice(0, 3).map((a) => a.c);
+        .filter((a) => a.score)
+        .sort((a, b) => b.rank - a.rank)
+        .slice(0, 3)
+        .map((a) => a.c);
     }
+    const similar = (src, c) => ranked(src, user(), '', null, new Set(), [c]).length > 0;
+    const recommendations = (c, pool) => ranked(c.cover, user(), c.zone || '', c, new Set(), pool);
     const short = (d) => (d ? d.replaceAll('-', '.') : '日期未记');
     const delta = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
+    const last = (user, id, date, exclude) =>
+      personal(user, id).find((a) => a.r.id !== exclude && a.r.date && a.r.date <= date);
     function lastMeeting(user, id, date, exclude) {
-      const a = personal(user, id).find((a) => a.r.id !== exclude && a.r.date && a.r.date <= date);
+      const a = last(user, id, date, exclude);
       if (!a) return '';
       const days = delta(a.r.date, date);
       return `<div class="en-last">${img(a.src)}<div><b>${days ? '再次遇见' : '今天见过'} </b><small>上次遇见 · ${days ? days + ' 天前' : '同一天'}</small></div></div>`;
     }
-    function row(c, action = 'compare', tip = '对比') {
+    function row(c, action = 'compare', tip = '对比', subtitle = '') {
       return btn(
         action,
-        `${img(c.cover)}<span><b>${h(c.name)}</b><small>${no(c)} · ${traits(c).slice(1).join(' · ') || h(c.firstRecorder) + ' 首建'}</small></span><em>${tip}${ico('right', 14)}</em>`,
+        `${img(c.cover)}<span><b>${h(c.name)}</b><small>${no(c)} · ${subtitle || traits(c).slice(1).join(' · ') || h(c.firstRecorder) + ' 首建'}</small></span><em>${tip}${ico('right', 14)}</em>`,
         c.id,
         'en-row'
       );
     }
+    function hasSuggestion(c) {
+      if (!c.images.length || medical(c)) return false;
+      return (
+        c.catIds.some((id) => shared(CardStore.local(state(), id))) ||
+        (!c.catIds.length &&
+          ranked(c.images[c.index] || c.images[0], state().active).length &&
+          !c.defer &&
+          !c.rejected?.length)
+      );
+    }
     function suggest(c) {
       if (!c.images.length || medical(c)) return '';
-      const user = c.user || me,
-        linked = c.catIds.map(getCat).filter(shared);
+      const user = c.user || state().active,
+        linked = c.catIds.map(getCat).filter((cat) => CardStore.owner(state(), cat) && (shared(cat) || c.demo));
       const src = c.images[c.index] || c.images[0];
       const list = ranked(src, user, c.zone).filter((cat) => !c.rejected?.includes(cat.id));
-      const search = btn('search', ico('search', 14) + '找猫卡', '', 'en-text');
-      if (!c.demo && !linked.length && (!list.length || c.catIds.length)) return '';
+      const search = c.demo
+        ? btn('search', ico('search', 14) + '找猫卡', '', 'en-text')
+        : '<button class="en-text" data-action="choose-cats">选择猫咪</button>';
+      if (!c.demo && !hasSuggestion(c)) return '';
       if (linked.length)
-        return `<div class="en-suggest"><div class="en-title"><b>已关联</b>${search}</div>${linked.map((cat) => row(cat, 'unlink', '移除') + lastMeeting(user, cat.id, c.date, c.recordId)).join('')}</div>`;
+        return `<div class="en-suggest"><div class="en-title"><b>已关联</b>${search}</div>${linked.map((cat) => row(cat, 'unlink', '移除') + (shared(cat) ? lastMeeting(user, cat.id, c.date, c.recordId) : '')).join('')}</div>`;
       if (!list.length || c.defer || c.catIds.length)
         return c.demo || !c.catIds.length
           ? `<div class="en-title"><b>${c.defer ? '稍后关联' : '偶遇猫咪'}</b>${search}</div>`
           : '';
-      return `<div class="en-suggest"><div class="en-title"><b>${list.length === 1 ? '可能是它' : '相似猫咪'}</b>${search}</div>${list.map((cat) => row(cat)).join('')}</div>`;
+      if (list.length === 1) {
+        const cat = list[0],
+          old = last(user, cat.id, c.date, c.recordId);
+        const days = old ? delta(old.r.date, c.date) : 0;
+        const subtitle = old ? '上次遇见 · ' + (days ? days + ' 天前' : '同一天') : '';
+        return `<div class="en-suggest"><div class="en-title"><b>可能是它</b>${search}</div>
+          <div class="v19-quick">${row(cat, 'quick', '关联', subtitle)}${btn('compare', '对比', cat.id, 'en-text')}</div></div>`;
+      }
+      return `<div class="en-suggest"><div class="en-title"><b>相似猫咪</b>${search}</div>${list.map((cat) => row(cat)).join('')}</div>`;
     }
     function compare(m) {
       const c = getCat(m.id),
         refs = [
           ...new Set([
-            ...(known[c.id]?.refs || []),
             c.cover,
             ...album
-              .photos(state().records.filter(publicRecord))
+              .photos(state().records.filter((r) => r.authorId === state().active))
               .filter((a) => a.cats.includes(c.id))
               .map((a) => a.src)
           ])
         ].slice(0, 6);
       const src =
-          refs[
-            m.angle ??
-              Math.max(
-                0,
-                refs.findIndex((s) => s !== m.src)
-              )
-          ] || refs[0],
-        guard = m.mode === 'mint';
+        refs[
+          m.angle ??
+            Math.max(
+              0,
+              refs.findIndex((s) => s !== m.src)
+            )
+        ] || refs[0];
       const tile = (s, label, key) =>
         btn('zoom', img(s, label) + `<span>${h(label)}${ico('search', 15)}</span>`, key, 'en-tile');
       if (m.zoom)
         return `<div class="overlay-mask en-zoom" data-action="en-unzoom"><button aria-label="返回对比">${ico('close', 24)}</button>${img(m.zoom === 'mine' ? m.src : src)}</div>`;
       return sheetWrap(
-        guard ? '发现相似猫咪' : '是同一只猫吗？',
+        '是同一只猫吗？',
         `<div class="en-vs">${tile(m.src, '我拍的', 'mine')}${tile(src, c.name, 'ref')}</div>
- <div class="en-refs">${refs.map((s, i) => btn('angle', img(s), i, '', `aria-label="公开照片 ${i + 1}" aria-pressed="${src === s}"`)).join('')}</div>
+ <div class="en-refs">${refs.map((s, i) => btn('angle', img(s), i, '', `aria-label="我的照片 ${i + 1}" aria-pressed="${src === s}"`)).join('')}</div>
  <div class="en-id"><strong>${h(c.name)}</strong>${no(c)}<small>${h(c.firstRecorder)} 首建</small></div>
  <div class="en-traits">${traits(c)
    .map((t) => `<span>${t}</span>`)
    .join('')}</div>
  ${m.ids.length > 1 ? `<div class="en-next">${m.ids.map((id) => btn('candidate', img(getCat(id).cover) + h(getCat(id).name), id, '', `aria-pressed="${id === c.id}"`)).join('')}</div>` : ''}`,
-        `<div class="en-pair">${btn(guard ? 'override' : 'reject', guard ? '继续新建' : '不是它')}${primary('confirm', guard ? '关联已有猫卡' : '确认是它')}</div>${btn('later', guard ? '返回编辑' : '暂不确定', '', 'en-later')}`
+        `<div class="en-pair">${btn('reject', '不是它')}${primary('confirm', '确认是它')}</div>${btn('later', '暂不确定', '', 'en-later')}`
       );
     }
     function searchRows(m) {
@@ -227,17 +250,7 @@ const CatEncounter = (() => {
           root.querySelector('.en-results').innerHTML = searchRows(m);
         };
     }
-    function guard(ctx) {
-      if (ctx.ownership !== 'encountered') return false;
-      const suggested = ranked(ctx.image, ctx.user, ctx.zone, ctx).map((c) => c.id);
-      const existing = (api.getRecord(ctx.recordId)?.catIds || []).filter((id) => shared(getCat(id)));
-      const ids = [...new Set([...existing, ...suggested])].slice(0, 3);
-      if (!ids.length) return false;
-      modal('compare', { mode: 'mint', ids, id: ids[0], src: ctx.image, user: ctx.user });
-      return true;
-    }
-
-    function pending(user = me) {
+    function pending(user = state().active) {
       const n = personal(user).length;
       return n
         ? line(
@@ -265,8 +278,8 @@ const CatEncounter = (() => {
  <div class="en-moments"><div>${img(prior.src)}<span>上次 · ${short(prior.r.date)}</span></div><div>${img(recent.src)}<span>最近 · ${short(recent.r.date)}</span></div></div>
  <div class="en-title"><small>初遇 · ${short(dates.at(-1))}</small><b>相隔 ${gap} 天</b></div></section>`;
     }
-    function invite(cat, user = me) {
-      const label = !visiting() && personal(user, cat.id).length ? '再次遇见' : '我也遇见过它';
+    function invite(cat, user = state().active) {
+      const label = personal(user, cat.id).length ? '再次遇见' : '记录相遇';
       return btn('invite', ico('camera', 18) + label, cat.id, 'btn-black al-center');
     }
     function sheet(m) {
@@ -275,6 +288,23 @@ const CatEncounter = (() => {
           return chooser(m);
         case 'compare':
           return compare(m);
+        case 'photos':
+          return sheetWrap(
+            '选择关联照片',
+            `<div class="v19-choose">${album
+              .photos([m.r])
+              .map((a, i) =>
+                btn(
+                  'mark',
+                  img(a.src) + (m.keys.includes(a.key) ? ico('check', 16) : ''),
+                  a.key,
+                  '',
+                  `aria-pressed="${m.keys.includes(a.key)}" aria-label="选择第 ${i + 1} 张"`
+                )
+              )
+              .join('')}</div>`,
+            primary('continue', '选择猫咪 · ' + m.keys.length)
+          );
         case 'search':
           return sheetWrap(
             '找猫卡',
@@ -333,25 +363,17 @@ const CatEncounter = (() => {
     }
     // 逐图更新映射与记录索引。未勾选的同帖照片、可见范围和作者保持原值。
     function changeLinks(user, id, keys, remove = false) {
-      if (!shared(getCat(id)) || !keys.length) return false;
-      const allowed = personal(user, remove ? id : null).filter((a) => keys.includes(a.key));
-      if (allowed.length !== keys.length) return false;
-      const touched = new Set(allowed.map((a) => a.r));
-      const records = state().records.map((r) => {
-        if (!touched.has(r)) return r;
-        const photoCats = Object.fromEntries(
-          album
-            .photos([r])
-            .map((a) => [a.key, !keys.includes(a.key) ? a.cats : remove ? a.cats.filter((k) => k !== id) : [id]])
-        );
-        return { ...r, photoCats, catIds: [...new Set(Object.values(photoCats).flat())] };
-      });
-      const drafts = (state().drafts || []).map((d) => {
-        const next = records.find((r) => r.id === d.recordId);
-        if (!next || !touched.has(api.getRecord(d.recordId))) return d;
-        return { ...d, catIds: next.catIds };
-      });
-      return album.save({ records, drafts });
+      const items = album
+        .photos(state().records.filter((r) => r.authorId === user))
+        .filter((a) => keys.includes(a.key));
+      if (!items.length || items.length !== keys.length) return false;
+      const update = CardStore.updatePhotoLinks(
+        state(),
+        items.map((a) => CardStore.token(a.r, a.i)),
+        id,
+        remove
+      );
+      return update && album.save(update);
     }
     function showStories(user, id, own = true) {
       ui.modal = null;
@@ -363,21 +385,23 @@ const CatEncounter = (() => {
       } else album.openStories(id, user, own);
     }
     function done(rec) {
-      const id = rec.catIds.find((id) => shared(getCat(id)));
-      if (medical(rec) || (!ui.meet && !id)) return false;
-      if (!ui.meet && rec.catIds.length !== 1) return false;
-      const demoState = ui.meet;
+      if (!ui.meet || medical(rec)) return false;
+      const id = rec.catIds.find((id) => CardStore.local(state(), id));
+      const trial = ui.meet;
       switchTab('camera');
-      if (demoState) ui.meet = { ...demoState, past: false };
+      ui.meet = { ...trial, past: false };
+      if (id && !shared(getCat(id))) {
+        ui.meet = null;
+        return false;
+      }
       if (id) {
-        showStories(rec.authorId, id, !publicRecord(rec));
+        showStories(rec.authorId, id, true);
         toast(publicRecord(rec) ? '已公开发布' : '已私密保存');
       } else modal('saved', { r: rec, mode: 'record', src: rec.image, user: rec.authorId });
       return true;
     }
     function link(m) {
-      const cat = getCat(m.id);
-      if (!shared(cat)) return;
+      if (!CardStore.local(state(), m.id)) return;
       if (m.mode === 'compose') {
         const c = ui.compose;
         if (!c || medical(c)) return;
@@ -387,31 +411,22 @@ const CatEncounter = (() => {
         changed();
         return;
       }
-      if (m.mode === 'mint') {
-        const ctx = ui.mintContext;
-        if (!ctx || ctx.user !== m.user) return;
-        if (!ctx.recordId) {
-          ui.modal = ui.mintContext = null;
-          api.editRecord({ images: ctx.images, cats: [m.id] });
-          return;
-        }
-        const r = api.getRecord(ctx.recordId);
-        if (!r || r.authorId !== m.user || medical(r)) return;
-        if (!r.catIds.includes(m.id) && !api.attachCats([r], [m.id])) return toast('关联失败，请重试');
-        if (ui.albumCatId === 'unlinked') ui.albumCatId = 'all';
-      } else if (!changeLinks(m.user, m.id, m.keys || album.photos([m.r]).map((a) => a.key))) return;
+      if (!changeLinks(m.user, m.id, m.keys)) return;
       showStories(m.user, m.id);
-      toast('已关联' + cat.name);
+      toast('已关联' + getCat(m.id).name);
     }
     function action(a, v) {
       const m = ui.modal?.payload,
         c = ui.compose;
       switch (a) {
         case 'mycard':
-          if (getCat(v)?.creatorId === m.user) return showStories(m.user, v);
+          if (CardStore.local(state(), v)) {
+            ui.modal = null;
+            api.pushView('cat-detail', { catId: v });
+          }
           return;
         case 'demo':
-          return modal('demo', ui.meet || demo());
+          return modal('demo', ui.meet || demo(user()));
         case 'person':
           m.user = v;
           break;
@@ -428,6 +443,7 @@ const CatEncounter = (() => {
           break;
         case 'start': {
           const { user, shot, zone, past } = m;
+          if (!api.changeUser(user)) return;
           ui.meet = { user, shot, zone, past };
           ui.shootCat = null;
           ui.lastShot = null;
@@ -435,11 +451,32 @@ const CatEncounter = (() => {
           return close();
         }
         case 'exit':
-          return switchTab('camera');
+          if (api.changeUser('u_me')) return switchTab('camera');
+          return;
         case 'close':
           return close();
         case 'pending':
           return modal('pending', { user: v, selected: [] });
+        case 'link-record': {
+          const r = api.getRecord(v);
+          if (!r || r.authorId !== state().active || medical(r) || visiting()) return;
+          const keys = album.photos([r]).map((i) => i.key);
+          return modal(keys.length > 1 ? 'photos' : 'search', {
+            mode: 'record',
+            src: r.image,
+            user: r.authorId,
+            keys: [keys[0]],
+            r
+          });
+        }
+        case 'mark':
+          m.keys = m.keys.includes(v) ? m.keys.filter((k) => k !== v) : m.keys.concat(v);
+          break;
+        case 'continue':
+          if (!m.keys.length) return toast('请选择照片');
+          m.src = album.photos([m.r]).find((a) => m.keys.includes(a.key)).src;
+          m.kind = 'search';
+          break;
         case 'review': {
           const item = personal(m.user).find((i) => i.key === v);
           if (!item) return;
@@ -453,11 +490,9 @@ const CatEncounter = (() => {
             id: ids[0]
           });
         }
-        case 'lookup':
-          return modal('search', { mode: 'mint', src: ui.mintContext.image, user: ui.mintContext.user });
         case 'search':
           return m?.kind === 'saved'
-            ? modal('search', { mode: 'record', user: m.user, r: m.r, src: m.src })
+            ? action('link-record', m.r.id)
             : modal('search', { mode: 'compose', src: c.images[c.index] || c.images[0], user: c.user });
         case 'compare': {
           const fromSearch = m?.kind === 'search';
@@ -512,30 +547,24 @@ const CatEncounter = (() => {
           m.angle = null;
           break;
         }
+        case 'quick':
+          return link({ mode: 'compose', id: v });
         case 'confirm':
           return link(m);
-        case 'override':
-          ui.modal = null;
-          return confirmMint(true);
         case 'unlink':
           c.catIds = c.catIds.filter((id) => id !== v);
           return changed();
         case 'mint':
           return openMint(m.r.images, m.r.id);
         case 'invite': {
-          if (!shared(getCat(v))) return;
-          const user = visiting() ? me : page().screen === 'stories' ? resolveUser() : me;
-          if (visiting()) {
-            switchTab('camera');
-            album.openStories(v, user);
-          }
-          return modal('invite', { id: v, user });
+          if (!CardStore.local(state(), v) || visiting()) return;
+          return modal('invite', { id: v, user: state().active });
         }
         case 'camera': {
           const { user, id } = m;
           switchTab('camera');
           ui.shootCat = id;
-          ui.meet = demo(user, id === 'cat_3' ? 1 : 0);
+          ui.meet = demo(user, 1);
           break;
         }
         case 'upload':
@@ -571,31 +600,32 @@ const CatEncounter = (() => {
           }
           return;
         }
-        case 'public':
-          ui.mintContext.publicEncounter = !ui.mintContext.publicEncounter;
-          break;
       }
       render();
     }
 
     return {
+      done,
       start,
       launcher,
       sample,
-      guard,
       action,
       sheet,
       bind,
       suggest,
+      hasSuggestion,
       invite,
       story,
       pending,
-      done,
       actor,
       showStories,
       personal,
       shared,
-      btn
+      btn,
+      similar,
+      recommendations,
+      traits,
+      known
     };
   }
   return { create, community, shared };

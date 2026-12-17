@@ -1,5 +1,7 @@
 (async function () {
-  const STORAGE_KEY = 'mowo_cat_unified_v11';
+  const STORAGE_KEY = 'mowo_cat_v19';
+  const LEGACY_KEY = 'mowo_cat_unified_v11';
+  const originalUser = {...window.CAT_DATA.currentUser};
 
   function deepClone(obj) { return JSON.parse(JSON.stringify(obj)); }
 
@@ -148,7 +150,7 @@
 
   function loadState() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_KEY);
       if (!raw) return createInitialState();
       const parsed = JSON.parse(raw, PhotoStore.restore);
       return parsed && Array.isArray(parsed.records) && Array.isArray(parsed.cats) ? parsed : createInitialState();
@@ -159,11 +161,18 @@
 
   let storeReady = true;
   try { await PhotoStore.open(); } catch { storeReady = false; }
-  let dataState = CatArchive.migrate(loadState(), window.CAT_DATA.currentUser);
+  let dataState = CardStore.migrate(CatArchive.migrate(loadState(), originalUser));
 
   function saveState() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(dataState, PhotoStore.persist));
+      const links=CardStore.clean(dataState);
+      const revoked=[...dataState.cats,...dataState.community].filter(c=>c.publicCover && c.publicCover!==CardStore.blank &&
+        !CardStore.seedPhoto(c,c.publicCover) && !CardStore.allowedCover(dataState,c,c.publicCover));
+      const cleanCard=c=>revoked.includes(c)?{...c,publicCover:CardStore.blank}:c;
+      const next={...dataState,links,cats:dataState.cats.map(cleanCard),community:dataState.community.map(cleanCard)};
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next, PhotoStore.persist));
+      for(const c of revoked)c.publicCover=CardStore.blank;
+      dataState.links=links;
       return true;
     } catch (_) {
       return false;
@@ -217,7 +226,7 @@
       mode: 'breed', // 'breed' | 'bond'
       step: 'landing', // 'landing' | 'capture' | 'scanning' | 'result' | 'history'
       facing: 'user', // 'user' | 'environment'
-      bondActiveSide: 'human', // 'human' | 'cat'
+      bondActiveSide: 'cat', // 'human' | 'cat'
       humanPhoto: null,
       catPhoto: null,
       catId: null,
@@ -280,7 +289,12 @@
   function startLiveCamera(videoEl, facing) {
     const daily = videoEl?.id === 'dailyVideo';
     function unavailable() {
-      if (!daily || !videoEl.isConnected) return;
+      if(!videoEl?.isConnected)return;
+      if(!daily){
+        const shutter=document.querySelector('#appRoot .v19-bond .ct-shutter-dark');
+        if(shutter)shutter.insertAdjacentHTML('afterend','<small>使用示例照片</small>');
+        return;
+      }
       ui.live = false;
       render();
       showToast('镜头不可用，可从相册选图');
@@ -335,7 +349,7 @@
     if (vid && vid.videoWidth > 0 && vid.videoHeight > 0) {
       const cv = document.createElement('canvas');
       cv.width = 600;
-      cv.height = 750;
+      cv.height = ui.catTest.mode==='bond'?800:750;
       const ctx = cv.getContext('2d');
       const vw = vid.videoWidth;
       const vh = vid.videoHeight;
@@ -571,17 +585,42 @@
   }
 
   const AUTHOR_PROFILES = {
+    u_me: {...originalUser,color:'#1F5A45',bio:'在日常光影里认真记录小猫的每一年',followingPeople:3,followingCats:3,fans:32},
     u_partner: { id: 'u_partner', mowoId: 'CAT-88022', nickname: '小周', avatarText: '周', color: '#E58238', city: '杭州', bio: '和椰子冻一起照顾阿橘与年糕的日常摄影师。', followingPeople: 18, followingCats: 12, fans: 64, catIds: ['cat_2', 'cat_1'], cardIds: ['cat_2', 'cat_1', 'cat_4'] },
     u_xiaoman: { id: 'u_xiaoman', mowoId: 'CAT-10209', nickname: '小满', avatarText: '满', color: '#6D5BD0', city: '上海', bio: '圆脸银渐层爱好者，热衷收集各种可爱猫卡。', followingPeople: 45, followingCats: 26, fans: 218, catIds: ['cat_5'], cardIds: ['cat_5', 'cat_1', 'cat_3'] },
     u_azhe: { id: 'u_azhe', mowoId: 'CAT-30516', nickname: '阿哲', avatarText: '哲', color: '#3B6E8C', city: '苏州', bio: '家有阳台巡逻队长虎子，偶尔拍拍小区奶牛猫。', followingPeople: 29, followingCats: 19, fans: 142, catIds: ['cat_6'], cardIds: ['cat_6', 'cat_4'] },
     u_linxi: { id: 'u_linxi', mowoId: 'CAT-66104', nickname: '林夕', avatarText: '林', color: '#B85D3B', city: '成都', bio: '德文卷毛猫家长，分享实用新手养猫经验。', followingPeople: 52, followingCats: 34, fans: 310, catIds: [], cardIds: ['cat_3', 'cat_5'] }
   };
 
-  function getCat(id) { return dataState.cats.find((c) => c.id === id) || CatEncounter.community(dataState).find(c=>c.id===id) || null; }
+  const defaults=deepClone(ui);
+  const applyUser = () => Object.assign(window.CAT_DATA.currentUser, AUTHOR_PROFILES[dataState.active], {nickname:dataState.profile.nickname});
+  applyUser();
+  function changeUser(id) {
+    if (!['u_me','u_xiaoman','u_azhe'].includes(id)) return false;
+    if(id===dataState.active)return true;
+    const prev=dataState.active;
+    CardStore.select(dataState,id,AUTHOR_PROFILES[id]);
+    if(!saveState()){
+      CardStore.select(dataState,prev,AUTHOR_PROFILES[prev]);
+      showToast('切换失败，请检查本机空间');
+      return false;
+    }
+    album.clear();
+    stopLiveCamera();
+    applyUser();
+    Object.assign(ui,deepClone(defaults),{meet:null,viewStack:[]});
+    return true;
+  }
+  function resetDemo(){
+    Object.assign(window.CAT_DATA.currentUser,originalUser);
+    dataState=CardStore.migrate(CatArchive.migrate(createInitialState(),originalUser));
+    saveState();
+  }
+  function getCat(id) { return CardStore.get(dataState,id); }
   function getRecord(id) { return dataState.records.find((r) => r.id === id) || null; }
 
   function isMyOrFamilyRecord(rec) {
-    return mine(rec) || (rec.authorId === 'u_partner' && !medical(rec) && (rec.visibility === 'family' || publicRecord(rec)));
+    return mine(rec) || (dataState.active==='u_me' && rec.authorId === 'u_partner' && !medical(rec) && (rec.visibility === 'family' || publicRecord(rec)));
   }
 
   function recordBelongsToCat(rec, catId) {
@@ -590,7 +629,7 @@
 
   function getLitBreedMap() {
     const map = {};
-    dataState.cats.forEach((c) => {
+    CardStore.deck(dataState).forEach((c) => {
       if (c.breedId === 'unknown') return;
       if (!map[c.breedId]) map[c.breedId] = [];
       map[c.breedId].push(c);
@@ -632,12 +671,13 @@
   }
 
   function getDynamicMemories(selectedCat) {
-    const base = dataState.records.some(r => isMyOrFamilyRecord(r) && !r.id.startsWith('rec_'))
+    const base = dataState.active==='u_me' && dataState.records.some(r => isMyOrFamilyRecord(r) && !r.id.startsWith('rec_'))
       ? deepClone(window.CAT_DATA.timeMachineMemories) : [];
     const userMilestones = dataState.records.filter(
       (r) => isMyOrFamilyRecord(r) && !medical(r) && isSpecialMilestone(r.milestone) && r.id.startsWith('rec_') && (!selectedCat || recordBelongsToCat(r, selectedCat.id))
     );
     if (userMilestones.length > 0) {
+      const preview=r=>selectedCat?album.photos([r]).find(p=>p.cats.includes(selectedCat.id))?.src:r.image;
       const latest = userMilestones[0];
       const cat = latest.catIds[0] ? getCat(latest.catIds[0]) : null;
       base.unshift({
@@ -647,9 +687,9 @@
         badge: cleanMilestoneText(latest.milestone),
         title: (latest.title || latest.body || `${cat ? cat.name : '猫咪'}的新时刻`).slice(0, 22),
         subtitle: latest.date,
-        cover: latest.image,
+        cover: preview(latest),
         slides: userMilestones.slice(0, 4).map((m) => ({
-          image: m.image,
+          image: preview(m),
           date: m.date,
           tag: cleanMilestoneText(m.milestone),
           caption: m.body || m.title,
@@ -676,7 +716,7 @@
   const mine = r => r && r.authorId === window.CAT_DATA.currentUser.id;
   // 编辑器也预设了 healthType，只有记录类型决定是否按医疗数据隔离。
   const medical = r => !!r && CatArchive.isHealth(r.milestone);
-  const publicRecord = r => r && !medical(r) && r.visibility === 'public';
+  const publicRecord = CardStore.publicRecord;
   // 他人主页、他人的公开猫记和访客猫卡下钻时均保持访客视角，返回后自然恢复。
   const visiting = () => ui.viewStack.some(({ name, params }) =>
     name === 'author-profile' || params?.visitorView ||
@@ -760,12 +800,13 @@
     const locked = health || medical(record) || !!draft?.locked;
     const isHealth = locked || medical(src);
     const trial = !src && !isHealth && ui.meet;
-    const availableIds = (isHealth ? myCatsFor(true) : [...dataState.cats, ...CatEncounter.community(dataState)]).map(cat => cat.id);
+    const availableIds = myCatsFor(isHealth).map(cat => cat.id).concat(isHealth?[]:record?.catIds||[]);
     const chosen = (src?.catIds || cats).filter(id => availableIds.includes(id));
     ui.capturedNow = captured;
     ui.compose = {
       id: draft?.id || 'dr_' + Date.now(),
       recordId: record?.id || null,
+      test:src?.test||record?.origin==='test',
       user: trial?.user || window.CAT_DATA.currentUser.id,
       zone: captured && !ui.live && !trial?.past ? trial?.zone : '',
       demo: !!trial,
@@ -792,7 +833,7 @@
   }
 
   function showSaved(rec, notify = true) {
-    ui.albumCatId = rec.catIds.length === 1 ? rec.catIds[0] : 'all';
+    ui.albumCatId = rec.catIds.length === 1 && CardStore.local(dataState,rec.catIds[0]) ? rec.catIds[0] : 'all';
     ui.albumView = 'story';
     ui.focusRecord = rec.id;
     switchTab('album');
@@ -833,14 +874,23 @@
       healthType: health ? c.healthType : '',
       visibility: publish ? 'public' : 'private'
     };
-    if (!old && (c.demo || c.catIds.some(id=>CatEncounter.shared(getCat(id))))) rec.origin = 'card';
+    if (!old && c.zone)rec.zone=c.zone;
+    if (!old && c.test)rec.origin='test';
+    else if (!old && (c.demo || c.catIds.some(id=>CatEncounter.shared(getCat(id))))) rec.origin = 'card';
     if (old) {
       const changedCats = old.catIds.join() !== c.catIds.join();
+      const reused=new Set();
       rec.photoKeys = rec.images.map(src => {
-        const i = old.images.indexOf(src);
+        const i = old.images.findIndex((item,index)=>item===src&&!reused.has(index));
+        if(i>=0)reused.add(i);
         return i < 0 ? PhotoStore.id() : old.photoKeys?.[i] || old.id+'_'+i;
       });
-      if (changedCats) delete rec.photoCats;
+      if (changedCats || old.photoCats) {
+        const added=c.catIds.filter(id=>!old.catIds.includes(id));
+        rec.photoCats=Object.fromEntries(rec.photoKeys.map(k=>[k, [...new Set([
+          ...(old.photoCats ? old.photoCats[k]||[] : old.catIds).filter(id=>c.catIds.includes(id)),...added])]]));
+        rec.catIds=[...new Set(Object.values(rec.photoCats).flat())];
+      }
     }
     clearTimeout(draftTimer);
     const { records, drafts } = dataState;
@@ -905,111 +955,91 @@
     }
   }
 
-  function openMint(images, recordId, breedId) {
+  function openMint(images, recordId, breedId, options={}) {
     if (!images?.length) return;
     ui.modal = null;
     const preset = window.CAT_DATA.cameraPresets.find(p => p.image === images[0]);
     ui.mintContext = {
       source: recordId ? 'post' : 'direct', recordId,
       user: getRecord(recordId)?.authorId || window.CAT_DATA.currentUser.id,
-      publicEncounter: publicRecord(getRecord(recordId)) || false,
-      images, image: images[0], name: '', ownership: getRecord(recordId) && !mine(getRecord(recordId)) ? 'encountered' : '',
+      images, image: images[0], name: '', ownership:options.type || (ui.meet?'encountered':''),
+      indices: [0], peer:options.peer||ui.meet?.peer,
       breedId: breedId || preset?.aiHintBreedId || (images[0].includes('./assets/encounter-') ? 'calico' : 'unknown')
     };
     render();
   }
 
-  // 未提交前只列出同图或同名候选，避免把同品种的两只猫自动合并。
   function matchingCards(ctx) {
-    if (ctx.user !== window.CAT_DATA.currentUser.id) return [];
-    const name = ctx.name.trim().toLowerCase();
-    const rec = getRecord(ctx.recordId);
-    return myCatsFor(false).filter(cat =>
-      !rec?.catIds.includes(cat.id) && (!ctx.ownership || cat.ownership === ctx.ownership) &&
-      (cat.cover === ctx.image || (name && name === cat.name.trim().toLowerCase()))
-    ).sort((a, b) => Number(b.name.toLowerCase() === name) - Number(a.name.toLowerCase() === name));
+    const name=ctx.name.trim().toLowerCase();
+    return myCatsFor(false).filter(c=> (name && name===c.name.trim().toLowerCase()) ||
+      (ctx.image!==CardStore.blank && (ctx.image===c.cover || encounter.similar(ctx.image,c))));
   }
-
   function reuseCards(ctx) {
-    return matchingCards(ctx).map(cat => `<button data-action="reuse-card" data-cat-id="${cat.id}">
+    return matchingCards(ctx).slice(0,3).map(cat => `<button data-action="reuse-card" data-cat-id="${cat.id}">
       <img src="${escapeHtml(cat.cover)}" alt=""/>
       <span><strong>${escapeHtml(cat.name)}</strong><small>NO.${escapeHtml(cat.serialNo.replace('CAT-', ''))}</small></span>
-      <b>${ctx.recordId ? '关联已有猫卡' : '查看已有猫卡'} ${ico('right', 14)}</b>
+      <b>使用已有猫卡 ${ico('right', 14)}</b>
     </button>`).join('');
   }
 
-  // 同步编辑中的草稿。关联失败时撤回本次追加，保留历史记录。
-  function attachCats(records, ids) {
-    const touched = [];
-    for (const rec of records) {
-      const draft = dataState.drafts?.find(d => d.recordId === rec.id && !medical(d));
-      for (const item of [rec, draft].filter(Boolean)) {
-        touched.push([item,item.catIds,item.photoCats]);
-        if (item.photoCats) item.photoCats = Object.fromEntries(Object.entries(item.photoCats)
-          .map(([key,list]) => [key,[...new Set([...list,...ids])]]));
-        item.catIds = [...new Set([...item.catIds, ...ids])];
-      }
-    }
-    if (saveState()) return true;
-    for (const [item,previous,links] of touched) { item.catIds = previous; item.photoCats = links; }
-    return false;
+  function mintLinks(ctx,rec,id){
+    if(!rec) return {};
+    const available=album.photos([rec]);
+    const keys=ctx.images.map(src=>{
+      const i=available.findIndex(p=>p.src===src);
+      if(i<0)return null;
+      const photo=available.splice(i,1)[0];
+      return CardStore.token(rec,photo.i);
+    });
+    return CardStore.updatePhotoLinks(dataState,ctx.indices.map(i=>keys[i]),id);
   }
-
-  function reuseCard(id) {
-    const ctx = ui.mintContext;
-    if (!ctx || !matchingCards(ctx).some(cat => cat.id === id)) return;
+  function reuseCard(id){
+    const ctx=ui.mintContext;
+    if(!ctx||!matchingCards(ctx).some(c=>c.id===id))return;
+    const rec=getRecord(ctx.recordId);
     if (!ctx.recordId) {
-      ui.mintContext = null;
-      pushView('cat-detail', { catId: id });
+      ui.mintContext=null;
+      return editRecord({images:ctx.images,cats:[id]});
+    }
+    if(!mine(rec)||medical(rec))return;
+    const updates=mintLinks(ctx,rec,id);
+    if(!updates||!album.save(updates))return;
+    ui.mintContext=null;
+    encounter.showStories(dataState.active,id);
+    showToast('已关联'+getCat(id).name);
+  }
+  function confirmMint(){
+    const ctx=ui.mintContext;
+    if(!ctx?.ownership || ctx.user!==dataState.active)return showToast('请选择我的猫或偶遇');
+    const rec=getRecord(ctx.recordId);
+    if(ctx.recordId&&(!mine(rec)||medical(rec)))return;
+    const breed=getBreed(ctx.breedId),num=CardStore.next(dataState);
+    const cat={
+      id:'cat_'+PhotoStore.id(),serialNo:CardStore.serial(num),
+      name:ctx.name.trim()||'未命名', breedId:breed.id,
+      ownership:ctx.ownership, sourceLabel:ctx.ownership==='owned'?'我家主子':'偶遇记录',
+      birthDate:'', homeDate:'', gender:'',feature:breed.tagline,cover:ctx.image,
+      creatorId:ctx.user,firstRecorder:dataState.profile.nickname,publicEncounter:false,
+      publicCover:CardStore.blank,zone:rec?.zone||'', firstRecordDate:rec?.date||formatToday(), fromFriend:null,status:'alive',aiMix:[]
+    };
+    const firstBreed=breed.id!=='unknown'&&!getLitBreedMap()[breed.id];
+    dataState.cats.unshift(cat);
+    const updates=mintLinks(ctx,rec,cat.id);
+    if(!updates||!album.save({...updates,nextSerial:num+1})){
+      dataState.cats.shift();return showToast('建卡失败，请重试');
+    }
+    if(ui.albumCatId==='unlinked')ui.albumCatId='all';
+    ui.mintContext=null;
+    if(cat.ownership==='encountered'){
+      ui.modal=null;
+      pushView('cat-detail',{catId:cat.id});
+      if(ctx.peer) connections.compare(cat.id,ctx.peer);
+      else showToast('已收入图鉴');
       return;
     }
-    const rec = getRecord(ctx.recordId);
-    if (!mine(rec) || medical(rec)) return;
-    if (!attachCats([rec], [id])) return showToast('关联失败，请检查本地空间');
-    ui.mintContext = null;
-    if (ui.albumCatId === 'unlinked') ui.albumCatId = 'all';
-    if (ui.activeTab === 'album' && !topView()) ui.focusRecord = rec.id;
-    render();
-    showToast(`已关联${getCat(id).name}`);
-  }
-
-  function confirmMint(override = false) {
-    const ctx = ui.mintContext;
-    if (!ctx?.ownership) return showToast('请选择我的猫或偶遇');
-    const rec = getRecord(ctx.recordId);
-    if (ctx.recordId && (!rec || rec.authorId !== ctx.user || medical(rec))) return;
-    const own = ctx.user === window.CAT_DATA.currentUser.id;
-    if (!own && ctx.ownership !== 'encountered') return;
-    if (!override && encounter.guard(ctx)) return;
-    const breed = getBreed(ctx.breedId);
-    const cat = {
-      id: 'cat_' + Date.now(),
-      serialNo: 'CAT-' + String(dataState.nextSerial).padStart(4, '0'),
-      name: ctx.name.trim() || '未命名', breedId: breed.id,
-      ownership: ctx.ownership, sourceLabel: ctx.ownership === 'owned' ? '我家主子' : '偶遇记录',
-      birthDate: '', homeDate: '', gender: '', feature: breed.tagline,
-      cover: ctx.image, creatorId: ctx.user, firstRecorder: encounter.actor(ctx.user).nickname,
-      ...(ctx.ownership === 'encountered' ? {publicEncounter:ctx.publicEncounter} : {}),
-      firstRecordDate: rec?.date || formatToday(), fromFriend: null, status: 'alive', aiMix: []
-    };
-    const firstBreed = breed.id !== 'unknown' && !getLitBreedMap()[breed.id];
-    const destination=own ? dataState.cats : CatEncounter.community(dataState);
-    destination.unshift(cat);
-    dataState.nextSerial++;
-    if (!attachCats(rec ? [rec] : [], [cat.id])) {
-      destination.shift();
-      dataState.nextSerial--;
-      return showToast('建卡失败，请检查本地空间后重试');
-    }
-    if (ui.albumCatId === 'unlinked') ui.albumCatId = 'all';
-    ui.mintContext = null;
-    if (rec && ui.activeTab === 'album' && !topView()) ui.focusRecord = rec.id;
-    if (!own) { encounter.showStories(ctx.user,cat.id); return showToast('已生成猫卡'); }
-    ui.modal = { type: 'minted', payload: { cat, firstBreed } };
+    ui.modal={type:'minted',payload:{cat,firstBreed}};
     render();
   }
-
-
   function renderCapsule(dark = false) {
     return `<span class="wx-capsule ${dark ? 'dark' : ''}"><span>•••</span><span class="wx-capsule-div"></span><span>◎</span></span>`;
   }
@@ -1077,8 +1107,11 @@
     calcCatAgeLabel, calcDaysTogether, render, showToast, saveState, popView, pushView,
     openMint, profiles: AUTHOR_PROFILES, encounter:()=>encounter});
   const encounter = CatEncounter.create({ui, state:()=>dataState, album, getCat, getRecord, ico,
-    escapeHtml, formatToday, render, changed, showToast, openMint, confirmMint, switchTab,
-    publicRecord, medical, visiting, attachCats, editRecord});
+    escapeHtml, formatToday, render, changed, showToast, openMint, switchTab,
+    publicRecord, medical, visiting, editRecord, changeUser, pushView, getBreed, connections:()=>connections});
+  const connections=CatConnections.create({ui,state:()=>dataState, album, getCat,getRecord, ico,
+    escapeHtml,formatToday,render,showToast,openMint,switchTab,publicRecord,medical,visiting,editRecord,
+    changeUser,pushView,popView,renderCapsule,encounter,getBreed,loadImgForCanvas,drawCoverImg});
   const archive = CatArchive.create({
     getCat, getBreed, records: () => dataState.records, mine, visiting, escapeHtml,
     ico, renderCapsule, calcDaysTogether, calcCatAgeLabel, formatToday,
@@ -1091,7 +1124,7 @@
     const extra = !forBoard && topView() === 'extra-camera';
     const live = !forBoard && ui.live;
     const cat = !extra && getCat(ui.shootCat);
-    const sample = !extra && !forBoard && ui.meet && (!cat || cat.id==='cat_3') ? encounter.sample()
+    const sample = !extra && !forBoard && ui.meet && (!cat || cat.breedId==='calico' && cat.cover!=='./assets/encounter-3.jpg') ? encounter.sample()
       : cat?.cover && !ui.directCard ? cat.cover : getCurrentPreset().image;
     const thumb = dataState.records.find(r => (ui.meet ? r.authorId===ui.meet.user : mine(r)) && r.image && !medical(r))?.image;
     return `
@@ -1137,7 +1170,7 @@
   function catChoices(c) {
     const health = medical(c);
     const cats = myCatsFor(health);
-    if (!health) cats.push(...c.catIds.map(getCat).filter(cat=>cat && !cats.includes(cat)));
+
     if (health) return { cats, group: [] };
     const history = dataState.records.filter(r => mine(r) && !medical(r) && r.catIds.length && r.id !== c.recordId);
     const recent = new Set(history.slice(0, 12).flatMap(r => r.catIds));
@@ -1166,7 +1199,7 @@
         <strong>${health ? '我的猫咪' : '关联猫咪'}</strong>
         ${showGroup ? `<button class="recent-group" data-action="recent-group" aria-label="上次同框 ${escapeHtml(group.map(id => getCat(id).name).join('、'))}">
           <span>${group.slice(0,3).map(id => `<img src="${escapeHtml(getCat(id).cover)}" alt=""/>`).join('')}</span>上次同框</button>` : ''}
-        ${!health && c.images.length && !showGroup && !c.catIds.some(id=>CatEncounter.shared(getCat(id))) ? encounter.btn('search',ico('search',14)+'找猫卡','','en-text') : ''}
+        ${!health && c.images.length && !showGroup && !c.demo ? encounter.btn('search',ico('search',14)+'找猫卡','','en-text') : ''}
         ${cats.length > 3 ? `<button class="all-cats"  data-action="choose-cats">全部 ${cats.length} ${ico('right', 13)}</button>` : ''}
       </div>
       <div class="compose-cat-list">
@@ -1245,7 +1278,7 @@
           <textarea id="composeBodyInput" class="compose-body-input" placeholder="${health ? '记录内容…' : '写点什么…'}">${escapeHtml(c.body)}</textarea>
           ${pub ? `<div class="compose-topic-row">${QUICK_TOPICS.map(t => `<button class="ct-pill ${c.tags.includes(t) ? 'active' : ''}" data-action="compose-toggle-topic" data-val="${t}"># ${t}</button>`).join('')}</div>` : ''}
           <div id="en-suggest">${!health && !opts.forBoard ? encounter.suggest(c) : ''}</div>
-          ${fromHistory || c.demo || (!health && c.catIds.length===1 && CatEncounter.shared(getCat(c.catIds[0]))) ? '' : catChips(c)}
+          ${fromHistory || c.demo || (!health && encounter.hasSuggestion(c)) ? '' : catChips(c)}
           ${health && !fromHistory ? `<div class="health-options">${CatArchive.kinds.map(item => `<button class="ct-pill ${c.healthType === item ? 'active' : ''}" data-action="health-type" data-val="${item}">${item}</button>`).join('')}</div>` : ''}
           <div class="record-options">
             <label class="compose-date-btn">${ico('date', 16)}${escapeHtml(date)}${ico('down', 14)}
@@ -1271,15 +1304,16 @@
 
   function renderMintOverlay(ctx) {
     const breed = getBreed(ctx.breedId);
-    const serial = String(dataState.nextSerial).padStart(4, '0');
+    const serial = String(CardStore.next(dataState)).padStart(4, '0');
     return `<div class="mint-overlay" data-action="close-mint">
       <div class="mint-wrap" data-stop="1">
         <div class="reuse-cards">${reuseCards(ctx)}</div>
+        ${!ctx.recordId?`<button class="v19-pick" data-action="card-source-photo">${ico('album',16)}选择封面</button>`:''}
         <div class="polaroid-card mint-face" style="--card-coat:${breed.coatColor || '#756c61'};--card-accent:${breed.accentColor || '#f3efe8'}">
           <div class="tc-inner">
             <div class="tc-head"><span class="tc-serial">NO.${serial}</span><span class="tc-stamp">MOWO</span></div>
             <img class="polaroid-mint-img" src="${escapeHtml(ctx.image)}" alt="新猫卡"/>
-            ${ctx.images?.length > 1 ? `<div class="mint-photos">${ctx.images.map((src, i) => `<button class="photo-thumb ${src === ctx.image ? 'selected' : ''}" data-action="mint-photo" data-idx="${i}" aria-label="选用照片 ${i + 1}"><img src="${escapeHtml(src)}" alt="" /></button>`).join('')}</div>` : ''}
+            ${ctx.images?.length > 1 ? `<div class="mint-photos">${ctx.images.map((src, i) => `<button class="photo-thumb ${i === ctx.coverIndex || (!i && !ctx.coverIndex) ? 'selected' : ''}" data-action="mint-photo" data-idx="${i}" aria-label="选用照片 ${i + 1}"><img src="${escapeHtml(src)}" alt="" /></button>`).join('')}</div>` : ''}
             <div class="pm-inline-row">
               <input id="mintInlineName" class="pm-name-input" value="${escapeHtml(ctx.name)}" placeholder="给它取个名字" maxlength="16" />
               <select id="mintInlineBreed" class="pm-breed-select" aria-label="品种">
@@ -1291,8 +1325,7 @@
         <div class="pm-owner-pills">
           ${(ctx.user===window.CAT_DATA.currentUser.id ? ['owned','encountered'] : ['encountered']).map(o => `<button class="pm-owner-btn ${ctx.ownership === o ? 'active' : ''}" aria-pressed="${ctx.ownership === o}" data-action="set-mint-own" data-val="${o}">${o === 'owned' ? '我的猫' : '偶遇'}</button>`).join('')}
         </div>
-        ${ctx.ownership==='encountered'?`<div class="en-mint-options"><button class="en-public" aria-pressed="${ctx.publicEncounter}" data-action="en-public">${ico(ctx.publicEncounter?'check':'lock',15)} ${ctx.publicEncounter?'公开猫卡与封面':'猫卡仅自己可见'}</button>
-          ${encounter.btn('lookup',ico('search',15)+'找猫卡','','en-public')}</div>`:''}
+        ${ctx.recordId&&ctx.images.length>1?`<div class="v19-mint-links"><b>关联照片</b>${ctx.images.map((src,i)=>`<button aria-label="关联第 ${i+1} 张" aria-pressed="${ctx.indices.includes(i)}" data-action="mint-link" data-idx="${i}"><img src="${escapeHtml(src)}">${ctx.indices.includes(i)?ico('check',14):''}</button>`).join('')}</div>`:''}
         <div class="mint-actions">
           <button data-action="close-mint-btn">取消</button>
           <button class="confirm-card" data-action="confirm-mint-card" ${ctx.ownership ? '' : 'disabled'}>生成猫卡</button>
@@ -1308,7 +1341,7 @@
 
     if (ui.feedChannel === 'follow') {
       posts = posts.filter((r) => {
-        const mc = (r.catIds || []).some((id) => dataState.followedCatIds.includes(id));
+        const mc = (r.catIds || []).some(id=>CardStore.visible(getCat(id))&&dataState.followedCatIds.includes(id));
         const ma = dataState.followedAuthorIds.includes(r.authorId);
         if (ui.followFilter === 'cats') return mc;
         if (ui.followFilter === 'people') return ma;
@@ -1391,7 +1424,7 @@
   function renderPostDetailScreen(recordId, forBoard = false) {
     const rec = getRecord(recordId);
     if (!publicRecord(rec)) return renderFeedScreen(forBoard);
-    const linkedCats = (rec.catIds || []).map(getCat).filter(c=>c && (mine(rec) || c.publicEncounter!==false));
+    const linkedCats = (rec.catIds || []).map(id=>mine(rec)&&!visiting()?getCat(id):CardStore.projected(dataState,CardStore.raw(dataState,id))).filter(Boolean);
     const isMine = rec.authorId === window.CAT_DATA.currentUser.id;
     const isFollowing = dataState.followedAuthorIds.includes(rec.authorId);
 
@@ -1440,13 +1473,14 @@
           ${rec.title ? `<h1>${escapeHtml(rec.title)}</h1>` : ''}
           ${rec.body ? `<p>${escapeHtml(rec.body)}</p>` : ''}
           ${rec.tags?.length ? `<div class="record-tags">${rec.tags.map(t => '#' + escapeHtml(t)).join('　')}</div>` : ''}
-          <div class="post-time-line">
-            ${escapeHtml(rec.date)}
+          <div class="post-time-line v19-time">
+            ${escapeHtml(rec.date)}<button data-action="v19-share-post" data-v="${rec.id}">${ico('send',16)}分享猫记</button>
           </div>
 
           ${isMine && !visiting() ? `<div class="post-owner">
             <button data-action="open-edit-story" data-record-id="${rec.id}">${ico('pen',15)}编辑记录</button>
             <button data-action="toggle-record-vis" data-record-id="${rec.id}">${LOCK_SVG}转为私密</button>
+            ${!linkedCats.length?`<button data-action="en-link-record" data-v="${rec.id}">${ico('catface',15)}关联猫咪</button>`:''}
             <button class="link-mint" data-action="open-mint-from-post" data-record-id="${rec.id}">${ico('card',15)}${linkedCats.length ? '再建猫卡' : '生成猫卡'}</button>
           </div>` : ''}
           ${linkedCats.map((lc) => `
@@ -1528,7 +1562,12 @@
 
     const yearGroups = [];
     const yearMap = {};
-    album.timeline(entries).forEach((rec) => {
+    const stories=entries.map(r=>{
+      if(!r.photoCats||ui.albumCatId==='all')return r;
+      const images=album.photos([r]).filter(a=>unlinked?!a.cats.length:a.cats.includes(ui.albumCatId)).map(a=>a.src);
+      return {...r,images,image:images[0]};
+    });
+    album.timeline(stories).forEach((rec) => {
       const yr = rec.date ? rec.date.slice(0, 4) + '年' : '日期未记';
       if (!yearMap[yr]) {
         yearMap[yr] = { year: yr, items: [] };
@@ -1577,7 +1616,7 @@
                             ${imgs.length > 1 ? `共${imgs.length}张` : (rec.mediaType === 'video' ? (rec.duration || '0:12') : '')}
                             ${!selectedCat && isMs ? `<span class="wx-m-ms">${imgs.length > 1 || rec.mediaType === 'video' ? ' · ' : ''}${escapeHtml(cleanMilestoneText(rec.milestone))}</span>` : ''}
                           </span>
-                          ${!relatedCats.length && mine(rec) && !isVac && openAct!=='al-batch' ? `<button class="link-mint" data-action="open-mint-from-post" data-record-id="${rec.id}">${ico('card', 15)}${myCats.length ? '生成猫卡' : '生成第一张猫卡'}</button>` : ''}
+                          ${!relatedCats.length && mine(rec) && !isVac && openAct!=='al-batch' ? `<button class="link-mint" data-action="en-link-record" data-v="${rec.id}">${ico('catface',15)}关联猫咪</button><button class="link-mint" data-action="open-mint-from-post" data-record-id="${rec.id}">${ico('card', 15)}${myCats.length ? '生成猫卡' : '生成第一张猫卡'}</button>` : ''}
                           ${isVac && primaryCat
                             ? `<button class="wx-m-pp-btn" data-action="open-lightbox" data-record-id="${rec.id}" type="button">查看记录 ${ico('right',12)}</button>`
                             : ''
@@ -1681,11 +1720,10 @@
     const litCount = Object.keys(litMap).length;
     const total = window.CAT_DATA.breeds.length;
 
-    const ownedCards = dataState.cats.filter((c) => c.ownership === 'owned');
-    const collectedCards = dataState.cats.filter((c) => c.ownership !== 'owned');
-    const filteredCards = ui.cardFilter === 'all'
-      ? dataState.cats
-      : dataState.cats.filter((c) => c.ownership === ui.cardFilter);
+    const deck=CardStore.deck(dataState);
+    const ownedCards = deck.filter(c=>c.ownership==='owned');
+    const collectedCards = deck.filter(c=>c.ownership!=='owned');
+    const filteredCards = deck.filter(c=>c.ownership===ui.cardFilter||CardStore.has(dataState,c.id)?.kind===ui.cardFilter);
 
     const renderPolaroidCardItem = (cat) => renderCollectibleCatCard(cat, false);
 
@@ -1706,10 +1744,7 @@
 
       ${ui.dexSubTab === 'cards' ? `
         <div class="sub-filter-line">
-          <button class="${ui.cardFilter === 'all' ? 'active' : ''}" data-action="set-card-f" data-val="all" type="button">全部</button>
-          <button class="${ui.cardFilter === 'owned' ? 'active' : ''}" data-action="set-card-f" data-val="owned" type="button">我的猫</button>
-          <button class="${ui.cardFilter === 'encountered' ? 'active' : ''}" data-action="set-card-f" data-val="encountered" type="button">偶遇</button>
-          <button class="${ui.cardFilter === 'friend' ? 'active' : ''}" data-action="set-card-f" data-val="friend" type="button">好友</button>
+          ${Object.entries({all:'全部',owned:'我的猫',encountered:'偶遇',saved:'收藏',gift:'获赠',exchange:'交换'}).map(([key,name])=>`<button class="${ui.cardFilter===key?'active':''}" data-action="set-card-f" data-val="${key}" type="button">${name}</button>`).join('')}
         </div>
         <div class="phone-body">
           ${ui.cardFilter === 'all' ? `
@@ -1729,7 +1764,7 @@
             </div>
           ` : `
             <div class="card-gallery">
-              ${filteredCards.map(renderPolaroidCardItem).join('')}
+              ${filteredCards.map(renderPolaroidCardItem).join('')||'<div class="v19-empty">暂无猫卡</div>'}
             </div>
           `}
         </div>
@@ -1758,12 +1793,12 @@
 
   // ===== 猫卡详情页（视角权限严格裁剪：主人看自家猫才显示档案与全量故事线；访客看他人猫一律隐藏档案与私密记录） =====
   function renderCatDetailScreen(catId, forBoard = false, visitorView = false) {
-    const cat = getCat(catId);
-    if (!cat || (visitorView && cat.publicEncounter===false)) return '<button class="empty-min" data-action="back">返回</button>';
+    const cat = visitorView ? CardStore.projected(dataState,CardStore.raw(dataState,catId)) : getCat(catId);
+    if (!cat) return '<button class="empty-min" data-action="back">返回</button>';
     const breed = getBreed(cat.breedId);
     const isOwnerView = (cat.ownership === 'owned') && !visitorView;
-    const isFollowed = dataState.followedCatIds.includes(cat.id);
-    const age = !visitorView && cat.birthDate ? calcCatAgeLabel(cat.birthDate) : '';
+    const personal = !visitorView && CardStore.owner(dataState,cat);
+    const age = personal && cat.birthDate ? calcCatAgeLabel(cat.birthDate) : '';
 
     return `
       <div class="wx-statusbar"><span>18:08</span><span>5G 100%</span></div>
@@ -1773,13 +1808,13 @@
         ${renderCapsule(false)}
       </div>
 
-      <div class="phone-body">
+      <div class="phone-body" data-scroll-key="cat-${catId}">
         <div class="cat-detail-wrap">
           <div class="cd-polaroid" style="--card-coat:${escapeHtml(breed.coatColor || '#8A8A8E')};--card-accent:${escapeHtml(breed.accentColor || '#F6F5F2')};">
             <div class="cd-card-inner">
               <div class="cd-card-head">
                 <span class="tc-serial" style="font-size:11px;">NO.${escapeHtml(cat.serialNo.replace('CAT-', ''))}</span>
-                <span class="tc-stamp" style="font-size:10px;padding:2px 8px;">${isOwnerView ? '我的' : 'MOWO CARD'}</span>
+                <span class="tc-stamp" style="font-size:10px;padding:2px 8px;">${personal ? isOwnerView?'我的':'偶遇' : 'MOWO CARD'}</span>
               </div>
               <img class="cd-card-photo" src="${escapeHtml(cat.cover)}" alt="${escapeHtml(cat.name)}" />
               <div class="cd-card-body">
@@ -1788,8 +1823,7 @@
                   <button style="font-size:12px;font-weight:700;color:var(--ink-2);" data-action="open-breed" data-breed-id="${breed.id}" type="button" ${breed.id === 'unknown' ? 'disabled' : ''}>${escapeHtml(breed.name.replace('中华田园', ''))}${breed.id === 'unknown' ? '' : ' ›'}</button>
                 </div>
                 <div class="cd-meta-lines">
-                  <div>${escapeHtml(age || breed.en)}${!visitorView && cat.fromFriend ? ` · 来自 ${escapeHtml(cat.fromFriend)}` : ''}${cat.status === 'rainbow' ? ' · 在喵星' : ''}</div>
-                  ${cat.feature ? `<div style="margin-top:6px;color:#111;">${escapeHtml(cat.feature)}</div>` : ''}
+                  <div>${escapeHtml(personal ? [age,calcDaysTogether(cat.homeDate)?`相伴 ${calcDaysTogether(cat.homeDate)} 天`:null].filter(Boolean).join(" · ")||cat.firstRecorder : cat.firstRecorder)}${!visitorView && cat.fromFriend ? ` · 来自 ${escapeHtml(cat.fromFriend)}` : ''}${cat.status === 'rainbow' ? ' · 在喵星' : ''}</div>
                 </div>
 
                 ${isOwnerView ? `
@@ -1807,18 +1841,10 @@
           </div>
 
           ${isOwnerView ? `<button class="al-card-link" data-action="jump-cat-album" data-cat-id="${cat.id}"><strong>我的故事线</strong>${ico('right',16)}</button>` : ''}
-          ${album.card(cat)}
+          ${connections.body(cat,personal)}
         </div>
       </div>
-
-      <div class="sticky-actions">
-        ${cat.publicEncounter!==false && !isOwnerView ? `<button class="btn-icon-pill" data-action="toggle-follow-cat" data-cat-id="${cat.id}" type="button">${isFollowed ? '已追更' : '追更'}</button>` : ''}
-        ${cat.publicEncounter!==false ? `<button class="btn-soft" data-action="share-cat" data-cat-id="${cat.id}" type="button">分享猫卡</button>` : ''}
-        ${CatEncounter.shared(cat) ? encounter.invite(cat) : !visitorView && cat.ownership !== 'friend'
-          ? `<button class="btn-black" data-action="shoot-for-cat" data-cat-id="${cat.id}" type="button">记一笔</button>`
-          : `<button class="btn-black" data-action="al-stories" data-v="${cat.id}" type="button">大家的故事</button>`
-        }
-      </div>
+      ${connections.actions(cat,personal)}
       ${!forBoard ? renderGlobalOverlays() : ''}
     `;
   }
@@ -1829,7 +1855,7 @@
     const visitor = visiting();
     const catsOf = visitor ? [] : getLitBreedMap()[breed.id] || [];
     const isLit = catsOf.length > 0;
-    const cover = visitor ? getCat(ui.viewStack.at(-2)?.params?.catId)?.cover : catsOf[0]?.cover;
+    const cover = visitor ? CardStore.projected(dataState,CardStore.raw(dataState,ui.viewStack.at(-2)?.params?.catId))?.cover : catsOf[0]?.cover;
     const traits = [
       ['亲人度', breed.traits.friendly],
       ['粘人度', breed.traits.clingy],
@@ -1931,7 +1957,7 @@
           <div class="ph-stats-actions">
             <div class="ph-stats">
               <div class="ph-stat"><strong>${dataState.followedAuthorIds.length}</strong><span>关注</span></div>
-              <div class="ph-stat"><strong>${dataState.followedCatIds.length}</strong><span>追猫</span></div>
+              <div class="ph-stat"><strong>${dataState.followedCatIds.filter(id=>CardStore.visible(getCat(id))&&!CardStore.local(dataState,id)).length}</strong><span>追猫</span></div>
               <div class="ph-stat"><strong>86</strong><span>粉丝</span></div>
               <div class="ph-stat"><strong>${likes}</strong><span>获赞与收藏</span></div>
             </div>
@@ -1940,6 +1966,7 @@
             </div>
           </div>
 
+          ${connections.profile()}
           <div class="profile-cats-strip">
             <span class="pcs-label">我的猫</span>
             ${ownedCats.map((c) => `
@@ -2004,7 +2031,7 @@
           `}
         ` : ui.profileSubTab === 'cards' ? `
           <div class="card-gallery">
-            ${dataState.cats.map((cat) => renderProfileCatCardItem(cat, false)).join('')}
+            ${CardStore.deck(dataState).map((cat) => renderProfileCatCardItem(cat, false)).join('')}
           </div>
         ` : `
           <div class="xhs-grid">
@@ -2024,15 +2051,19 @@
   }
 
   // ===== 他人主页（同构小红书极简骨架 · 外部访客权限严格裁剪：无私密记录、无档案、无收藏夹） =====
+  function visibleProfileCards(id) {
+    const account=id===dataState.active?dataState:dataState.accounts[id];
+    if(account?.privacy?.publicCards===false)return [];
+    return [...dataState.community,...dataState.cats].filter(c=>c.creatorId===id)
+      .map(c=>CardStore.projected(dataState,c)).filter(Boolean);
+  }
   function renderAuthorProfileScreen(authorId, forBoard = false) {
-    if (authorId === window.CAT_DATA.currentUser.id) return renderProfileScreen(forBoard);
+    if (authorId === window.CAT_DATA.currentUser.id&&!visiting()) return renderProfileScreen(forBoard);
     const author = AUTHOR_PROFILES[authorId] || {
       id: authorId, mowoId: 'CAT-20418', nickname: '猫友', avatarText: '猫', color: '#111', city: '杭州', bio: '热爱记录猫咪日常。', followingPeople: 16, followingCats: 9, fans: 32, catIds: [], cardIds: []
     };
-    const authorCats = (author.catIds || []).map((id) => getCat(id)).filter(Boolean);
-    const authorCards = ((author.cardIds && author.cardIds.length ? author.cardIds : author.catIds) || [])
-      .map((id) => getCat(id))
-      .filter(Boolean);
+    const authorCards = visibleProfileCards(authorId);
+    const authorCats = authorCards.filter(c=>CardStore.raw(dataState,c.id).ownership==='owned');
     const authorBreedSet = new Set(authorCards.map((c) => c.breedId));
     const totalBreeds = window.CAT_DATA.breeds.length;
     const authorPosts = dataState.records.filter((r) => r.authorId === authorId && publicRecord(r));
@@ -2131,6 +2162,7 @@
       if (mem) html += renderTimeMachinePlayer(mem, ui.activeMemorySlide);
     }
 
+    if(ui.modal?.type==='v19')return connections.sheet(ui.modal.payload);
     if (ui.modal?.type==='encounter') return encounter.sheet(ui.modal.payload);
     if (ui.mintContext) return renderMintOverlay(ui.mintContext);
 
@@ -2196,7 +2228,7 @@
             </div>
             ${renderCollectibleCatCard(cat)}
             <div class="mint-actions">
-              ${cat.publicEncounter===false?'<span></span>':`<button data-action="share-cat" data-cat-id="${payload.cat.id}">分享猫卡</button>`}
+              <button data-action="v19-archive" data-v="${cat.id}">完善档案</button>
               <button class="confirm-card" data-action="close-modal-btn">完成</button>
             </div>
           </div>
@@ -2246,32 +2278,9 @@
         `;
       }
 
-      if (type === 'share-cat') {
-        const cat = getCat(payload.catId);
-        if (cat) {
-          html += `
-            <div class="overlay-mask" data-action="close-modal">
-              <div class="sheet-white" data-stop="1">
-                <div class="sheet-bar"></div>
-                <strong style="font-size:15px;">分享猫卡</strong>
-                <div class="wx-card-mock">
-                  <div style="font-size:13.5px;font-weight:700;">${escapeHtml(cat.name)} · ${escapeHtml(getBreed(cat.breedId).name.replace('中华田园', ''))}</div>
-                  <img src="${escapeHtml(cat.cover)}" alt="分享" />
-                  <div style="font-size:11px;color:var(--ink-3);">${escapeHtml(cat.serialNo)}</div>
-                </div>
-                <div style="display:flex;gap:8px;">
-                  <button class="btn-soft" data-action="save-poster" type="button">保存海报</button>
-                  <button class="btn-black" data-action="send-wx-share" type="button">微信好友</button>
-                </div>
-              </div>
-            </div>
-          `;
-        }
-      }
-
       if (type === 'incoming-gift') {
         const g = window.CAT_DATA.incomingFriendGift;
-        const exists = dataState.cats.some((c) => c.id === g.id);
+        const exists = CardStore.has(dataState,g.id);
         html += `
           <div class="overlay-mask center" data-action="close-modal">
             <div class="modal-white" data-stop="1">
@@ -2291,7 +2300,7 @@
 
       if (type === 'unlocked') {
         const { breed, cat, fromFriend } = payload;
-        const myOwned = dataState.cats.filter((c) => c.ownership !== 'friend').slice(0, 3);
+        const myOwned = visibleProfileCards(dataState.active).slice(0, 3);
         html += `
           <div class="overlay-mask center" data-action="close-modal">
             <div class="modal-white" data-stop="1">
@@ -2425,9 +2434,7 @@
         const prof = isSelf
           ? (dataState.profile || { nickname: me.nickname, city: me.city, bio: '在日常光影里认真记录小猫的每一年' })
           : (AUTHOR_PROFILES[payload.targetId] || { nickname: '猫友', city: '杭州', bio: '热爱记录猫咪日常。' });
-        const cats = isSelf
-          ? dataState.cats.filter((c) => c.ownership === 'owned')
-          : ((AUTHOR_PROFILES[payload.targetId]?.catIds || []).map((id) => getCat(id)).filter(Boolean));
+        const cats = visibleProfileCards(payload.targetId).filter(c=>CardStore.raw(dataState,c.id).ownership==='owned');
         html += `
           <div class="overlay-mask" data-action="close-modal">
             <div class="sheet-white" data-stop="1">
@@ -2456,10 +2463,10 @@
           <div class="overlay-mask center" data-action="close-modal">
             <div class="modal-white" data-stop="1">
               <strong style="font-size:14px;display:block;margin-bottom:8px;">长按或下载保存</strong>
-              <img src="${escapeHtml(payload.dataUrl)}" alt="测评海报" style="width:100%;border-radius:14px;border:1px solid rgba(0,0,0,0.08);margin-bottom:12px;" />
+              <img src="${escapeHtml(payload.dataUrl)}" alt="${payload.card ? '猫卡海报' : '测评海报'}" style="width:100%;border-radius:14px;border:1px solid rgba(0,0,0,0.08);margin-bottom:12px;" />
               <div style="display:flex;gap:8px;">
                 <button class="btn-soft" data-action="close-modal-btn" type="button">关闭</button>
-                <a class="btn-black" href="${escapeHtml(payload.dataUrl)}" download="mowo-cat-test.png" style="text-decoration:none;">下载海报</a>
+                <a class="btn-black" href="${escapeHtml(payload.dataUrl)}" download="${payload.card ? 'mowo-card' : 'mowo-cat-test'}.png" style="text-decoration:none;">下载海报</a>
               </div>
             </div>
           </div>
@@ -2473,7 +2480,7 @@
               <div class="sheet-bar"></div>
               <strong style="font-size:15px;display:block;margin-bottom:12px;">选择猫卡</strong>
               <div class="compose-cat-list" style="flex-wrap:wrap;gap:8px;padding-bottom:8px;">
-                ${dataState.cats.map((cat) => `
+                ${CardStore.deck(dataState).filter(c=>c.cover!==CardStore.blank).map((cat) => `
                   <button class="ccat-chip ${ui.catTest.catId === cat.id ? 'active' : ''}" data-action="select-bond-cat-card" data-cat-id="${cat.id}" type="button">
                     <img src="${escapeHtml(cat.cover)}" alt="${escapeHtml(cat.name)}" />
                     <span>${escapeHtml(cat.name)}</span>
@@ -2550,66 +2557,39 @@
       `;
     }
 
-    // 2. 拍摄取景页（人猫匹配度：左右 3:4 异步双拍）
+    // 单镜头顺序拍摄，两张都就绪后才并排确认。
     if (t.step === 'capture' && t.mode === 'bond') {
-      const bothReady = Boolean(t.humanPhoto && t.catPhoto);
-      const isHumanActive = t.bondActiveSide === 'human';
-      const activeNeedsShot = isHumanActive ? !t.humanPhoto : !t.catPhoto;
-      return `
-        <div class="wx-statusbar"><span>18:08</span><span>5G 100%</span></div>
-        <div class="wx-top-row">
-          <button class="icon-btn-min" data-action="ct-back-landing" type="button" style="font-size:20px;">‹</button>
-          <span style="font-size:14.5px;font-weight:800;">人猫匹配度</span>
-          ${renderCapsule(false)}
+      const ready=Boolean(t.humanPhoto && t.catPhoto);
+      const human=t.bondActiveSide==='human';
+      const stage=ready?'确认照片':human?'再拍自己':'先拍猫咪';
+      const preview=(side,img,label)=>`<div class="ct-cam-slot">
+        <img src="${escapeHtml(img)}" alt="${escapeHtml(label)}"/>
+        <div class="ct-slot-top"><span class="ct-slot-badge">${escapeHtml(label)}</span>
+        <button class="ct-slot-retake" data-action="ct-retake-side" data-side="${side}" aria-label="重拍${side==='cat'?'猫咪':'自己'}">重拍</button></div></div>`;
+      return `<div class="wx-statusbar"><span>18:08</span><span>5G 100%</span></div>
+        <div class="wx-top-row al-top">
+          <button class="icon-btn-min" data-action="ct-back-landing" aria-label="返回">${ico('back',22)}</button>
+          <strong>${stage}</strong>${renderCapsule(false)}
         </div>
-        <div class="phone-body">
-          <div class="ct-bond-stage">
-            <div class="ct-dual-cam-grid">
-              <div class="ct-cam-slot ${isHumanActive ? 'active' : ''}" data-action="ct-focus-side" data-side="human" role="button">
-                <div class="ct-slot-top">
-                  <span class="ct-slot-badge">我</span>
-                  ${t.humanPhoto ? `<button class="ct-slot-retake" data-action="ct-retake-side" data-side="human" type="button">重拍</button>` : ''}
-                </div>
-                ${t.humanPhoto
-                  ? `<img src="${escapeHtml(t.humanPhoto)}" alt="我" />`
-                  : (isHumanActive
-                    ? `<video id="ctLiveVideo" class="ct-live-video ${t.facing === 'user' ? 'mirror' : ''}" autoplay playsinline muted></video><div class="ct-slot-placeholder"><span style="font-size:26px;">🙂</span><span>前置取景</span></div>`
-                    : `<div class="ct-slot-placeholder"><span style="font-size:24px;">+</span><span>拍自己</span></div>`)
-                }
-              </div>
-
-              <div class="ct-cam-slot ${!isHumanActive ? 'active' : ''}" data-action="ct-focus-side" data-side="cat" role="button">
-                <div class="ct-slot-top">
-                  <span class="ct-slot-badge">${t.catId && getCat(t.catId) ? escapeHtml(getCat(t.catId).name) : '猫'}</span>
-                  ${t.catPhoto ? `<button class="ct-slot-retake" data-action="ct-retake-side" data-side="cat" type="button">重拍</button>` : ''}
-                </div>
-                ${t.catPhoto
-                  ? `<img src="${escapeHtml(t.catPhoto)}" alt="猫" />`
-                  : (!isHumanActive
-                    ? `<video id="ctLiveVideo" class="ct-live-video ${t.facing === 'user' ? 'mirror' : ''}" autoplay playsinline muted></video><div class="ct-slot-placeholder"><span style="font-size:26px;">🐱</span><span>后置取景</span></div>`
-                    : `<div class="ct-slot-placeholder"><span style="font-size:24px;">+</span><span>拍猫咪</span></div>`)
-                }
-              </div>
+        <div class="phone-body ct-bond-stage v19-bond ${ready?'paired':''}">
+          ${ready?`<div class="ct-dual-cam-grid">
+            ${preview('human',t.humanPhoto,'我')}${preview('cat',t.catPhoto,getCat(t.catId)?.name||'猫咪')}
+          </div><button class="btn-black" data-action="ct-start-eval">开始评估</button>`:`
+          <div class="ct-cam-slot v19-camera">
+            ${ico(human?'profile':'catface',54)}
+            <video id="ctLiveVideo" class="ct-live-video ${t.facing==='user'?'mirror':''}" autoplay playsinline muted></video>
+            <div class="ct-slot-top"><span class="ct-slot-badge">${human?'2 / 2':'1 / 2'}</span>
+              ${human?`<button class="ct-slot-retake" data-action="ct-retake-side" data-side="cat">重拍猫咪</button>`:''}
             </div>
-
-            <div class="ct-bond-tools">
-              <button class="ct-tool-pill" data-action="${isHumanActive ? 'pick-selfie' : 'pick-bond-cat-file'}" type="button">🖼 相册</button>
-              ${!isHumanActive ? `<button class="ct-tool-pill" data-action="open-pick-cat-card" type="button">🃏 选猫卡</button>` : ''}
-              ${!isHumanActive ? `<button class="ct-tool-pill" data-action="play-cat-call" type="button">🔔 呼猫声</button>` : ''}
-              <button class="ct-tool-pill" data-action="ct-flip-facing" type="button">↻ 翻转</button>
-            </div>
-
-            ${activeNeedsShot ? `
-              <div class="ct-bond-shutter-bar">
-                <button class="ct-shutter-dark" data-action="ct-snap-bond" type="button" aria-label="拍摄当前区域"><span></span></button>
-              </div>
-            ` : ''}
-
-            <button class="btn-black ${bothReady ? '' : 'disabled'}" data-action="ct-start-eval" type="button" style="width:100%;">开始评估</button>
           </div>
-        </div>
-        ${!forBoard ? renderGlobalOverlays() : ''}
-      `;
+          <div class="ct-bond-tools">
+            <button class="ct-tool-pill" data-action="${human?'pick-selfie':'pick-bond-cat-file'}">${ico('album',16)}相册</button>
+            ${human?'':`<button class="ct-tool-pill" data-action="open-pick-cat-card">${ico('card',16)}选猫卡</button>
+            <button class="ct-tool-pill" data-action="play-cat-call">${ico('call',16)}呼猫声</button>`}
+            <button class="ct-tool-pill" data-action="ct-flip-facing">${ico('flip',16)}翻转</button>
+          </div>
+          <div class="ct-bond-shutter-bar"><button class="ct-shutter-dark" data-action="ct-snap-bond" aria-label="${human?'拍自己':'拍猫咪'}"><span></span></button></div>`}
+        </div>${!forBoard?renderGlobalOverlays():''}`;
     }
 
     // 3. 承接页 / 历史记录 / 结果页（纯白极简外壳）
@@ -2619,7 +2599,7 @@
         <button class="icon-btn-min" data-action="${t.step === 'history' ? 'ct-back-landing' : 'back'}" type="button" style="font-size:20px;">‹</button>
         <span style="font-size:14.5px;font-weight:800;">${t.step === 'history' ? '测试记录' : titleLabel}</span>
         <div class="top-right-group">
-          ${t.step !== 'history' && histAll.length > 0 ? `<button style="font-size:12px;font-weight:700;color:var(--ink-2);" data-action="ct-open-history" type="button">记录(${histAll.length})</button>` : ''}
+          ${t.step !== 'history' && histAll.length > 0 ? `<button style="font-size:12px;font-weight:700;color:var(--ink-2);" data-action="ct-open-history" type="button">记录 · ${histAll.length}</button>` : ''}
           ${renderCapsule(false)}
         </div>
       </div>
@@ -2661,7 +2641,7 @@
             <div class="ct-steps-trio">
               ${(t.mode === 'breed'
                 ? [['1', '自拍入框'], ['2', '猫相分析'], ['3', '生成海报']]
-                : [['1', '左拍自己'], ['2', '右拍猫咪'], ['3', '匹配评估']]
+                : [['1', t.catId?'已选猫咪':'先拍猫咪'], ['2', '再拍自己'], ['3', '匹配评估']]
               ).map(([n, txt]) => `
                 <div class="ct-step-chip">
                   <span class="ct-step-num">${n}</span>
@@ -2788,6 +2768,7 @@
     if (topView() === 'extra-camera') return renderCameraFullScreen();
     if (ui.viewStack.length > 0) {
       const top = ui.viewStack[ui.viewStack.length - 1];
+      if(top.name==='v19')return connections.screen(top.params)+renderGlobalOverlays();
       if (top.name === 'library') return album.screen(top.params) + renderGlobalOverlays();
       if (top.name === 'compose') return renderComposeScreen();
       if (top.name === 'post-detail') return renderPostDetailScreen(top.params.recordId);
@@ -2882,6 +2863,7 @@
     root.innerHTML = renderActivePhone();
     album.bind(root);
     encounter.bind(root);
+    connections.bind(root);
     if (archive.isPage(topView())) archive.bind(root, ui.viewStack.at(-1));
     const current = root.querySelector('[data-scroll-key]');
     if (previous && current?.dataset.scrollKey === previous.dataset.scrollKey) current.scrollTop = pageY;
@@ -3068,6 +3050,7 @@
     }
 
     const action = target.dataset.action;
+    if(action?.startsWith('v19-'))return connections.action(action.slice(4),target.dataset.v);
     if (action?.startsWith('en-')) return encounter.action(action.slice(3), target.dataset.v);
     if (action?.startsWith('al-')) {
       album.action(action.slice(3),target.dataset.v).catch(err => {
@@ -3244,13 +3227,28 @@
         break;
       case 'open-mint-from-post': {
         const rec = getRecord(target.dataset.recordId);
-        if (mine(rec) && !medical(rec)) openMint(rec.images, rec.id);
+        if (mine(rec) && !medical(rec)) {
+          const i=topView()==='post-detail'?ui.postSlideIdx||0:0;
+          const images=[...rec.images];
+          if(i>0&&i<images.length)images.unshift(...images.splice(i,1));
+          openMint(images,rec.id);
+        }
         break;
       }
       case 'reuse-card':
         reuseCard(target.dataset.catId);
         break;
+      case 'mint-link':{
+        const ctx=ui.mintContext, i=+target.dataset.idx;
+        if((ctx.coverIndex||0)===i)return showToast('已选为封面');
+        ctx.manualLinks=true;
+        ctx.indices=ctx.indices.includes(i)?ctx.indices.filter(x=>x!==i):[...ctx.indices,i];
+        render();break;
+      }
       case 'mint-photo':
+        if(!ui.mintContext.manualLinks)ui.mintContext.indices=[];
+        ui.mintContext.coverIndex=+target.dataset.idx;
+        ui.mintContext.indices=[...new Set([...ui.mintContext.indices,+target.dataset.idx])];
         ui.mintContext.image = ui.mintContext.images[Number(target.dataset.idx)];
         ui.mintContext.breedId = window.CAT_DATA.cameraPresets.find(p => p.image === ui.mintContext.image)?.aiHintBreedId || (ui.mintContext.image.startsWith('./assets/encounter-') ? 'calico' : 'unknown');
         render();
@@ -3267,8 +3265,21 @@
       case 'confirm-mint-card':
         confirmMint();
         break;
-      case 'new-card':
       case 'add-owned-cat':
+        openMint([CardStore.blank],null,'unknown',{type:'owned'});
+        break;
+      case 'post-single': {
+        const item=ui.viewStack.at(-1)?.params;
+        if(item?.screen!=='viewer'||item.shared)break;
+        const current=item.list[item.index];
+        const rec=getRecord(current?.r.id);
+        if(!mine(rec)||medical(rec)||!rec.images.includes(current.src))break;
+        editRecord({images:[current.src],cats:current.cats.filter(id=>CardStore.local(dataState,id)),publish:true});
+        if(rec.date)ui.compose.date=rec.date;
+        render();
+        break;
+      }
+      case 'new-card':
         ui.modal = { type: 'card-source', payload: {} };
         render();
         break;
@@ -3315,7 +3326,7 @@
       case 'open-author': {
         e.stopPropagation();
         const aid = target.dataset.authorId;
-        if (aid === window.CAT_DATA.currentUser.id) {
+        if (aid === window.CAT_DATA.currentUser.id && !visiting()) {
           switchTab('profile');
         } else {
           ui.authorSubTab = 'posts';
@@ -3438,6 +3449,7 @@
         const cat = rec && rec.catIds[0] ? getCat(rec.catIds[0]) : null;
         if (cat && CatAlbum.canName(cat) && mine(rec) && !medical(rec) && (!CatEncounter.shared(cat) || publicRecord(rec))) {
           cat.cover = rec.image;
+          cat.seedCover=false;
           saveState();
           ui.modal = null;
           render();
@@ -3547,26 +3559,17 @@
         render();
         break;
       }
-      case 'share-cat':
-        if (getCat(target.dataset.catId)?.publicEncounter===false) return;
-        ui.modal = { type: 'share-cat', payload: { catId: target.dataset.catId } };
-        render();
-        break;
-      case 'save-poster':
-        ui.modal = null;
-        render();
-        showToast('拍立得猫卡海报已存至手机相册');
-        break;
       case 'send-wx-share':
         ui.modal = null;
         render();
-        showToast('已呼起微信转发，等待群友换卡');
+        showToast('微信分享预览已关闭');
         break;
       case 'accept-gift': {
         const g = deepClone(window.CAT_DATA.incomingFriendGift);
-        if (!dataState.cats.some((c) => c.id === g.id)) {
+        if (!CardStore.has(dataState,g.id)) {
           const litBefore = !!getLitBreedMap()[g.breedId];
-          dataState.cats.unshift(g);
+          if(!CardStore.raw(dataState,g.id)) dataState.community.push({...g,ownership:'owned',publicEncounter:true,publicCover:g.cover,seedCover:true});
+          dataState.collection.unshift({id:g.id,kind:'gift',date:formatToday()});
           dataState.exchangeLogs.unshift({
             id: 'ex_' + Date.now(),
             catName: g.name,
@@ -3603,7 +3606,7 @@
         saveState();
         ui.modal = null;
         render();
-        showToast(`已将「${cname}」猫卡回赠给 ${friend}，互换完成 🃏`);
+        showToast(`已回赠「${cname}」给 ${friend}`);
         break;
       }
 
@@ -3614,11 +3617,10 @@
         ui.catTest.mode = mode;
         ui.catTest.step = 'landing';
         ui.catTest.result = null;
-        if (target.dataset.catId) {
-          const c = getCat(target.dataset.catId);
-          ui.catTest.catId = c ? c.id : null;
-          ui.catTest.catPhoto = c ? c.cover : null;
-        }
+        const card=getCat(target.dataset.catId);
+        ui.catTest.catId=card&&card.cover!==CardStore.blank?card.id:null;
+        ui.catTest.catPhoto=ui.catTest.catId?card.cover:null;
+        ui.catTest.humanPhoto=null;
         pushView('cat-test');
         break;
       }
@@ -3643,8 +3645,8 @@
         } else {
           ui.catTest.humanPhoto = null;
           if (!ui.catTest.catId) ui.catTest.catPhoto = null;
-          ui.catTest.bondActiveSide = 'human';
-          ui.catTest.facing = 'user';
+          ui.catTest.bondActiveSide = ui.catTest.catPhoto?'human':'cat';
+          ui.catTest.facing = ui.catTest.catPhoto?'user':'environment';
         }
         render();
         break;
@@ -3655,8 +3657,8 @@
         if (ui.catTest.mode === 'bond') {
           ui.catTest.catPhoto = null;
           ui.catTest.catId = null;
-          ui.catTest.bondActiveSide = 'human';
-          ui.catTest.facing = 'user';
+          ui.catTest.bondActiveSide = 'cat';
+          ui.catTest.facing = 'environment';
         } else {
           ui.catTest.facing = 'user';
         }
@@ -3666,14 +3668,6 @@
         ui.catTest.facing = ui.catTest.facing === 'user' ? 'environment' : 'user';
         render();
         break;
-      case 'ct-focus-side': {
-        const side = target.dataset.side;
-        if (!side || ui.catTest.bondActiveSide === side) break;
-        ui.catTest.bondActiveSide = side;
-        ui.catTest.facing = side === 'human' ? 'user' : 'environment';
-        render();
-        break;
-      }
       case 'ct-retake-side': {
         e.stopPropagation();
         const side = target.dataset.side;
@@ -3839,39 +3833,12 @@
           title = `我和${rec.catName}的匹配度 ${rec.score}% · ${rec.title}`;
           body = `家庭地位 ${rec.catName} ${rec.catRank}% / ${prof.nickname} ${100 - rec.catRank}%。${rec.quote}`;
           images = (!t.hideFaceOnPost && rec.humanPhoto) ? [rec.catPhoto, rec.humanPhoto] : [rec.catPhoto];
-          if (rec.catId) catIds = [rec.catId];
+          if (CardStore.local(dataState,rec.catId)) catIds = [rec.catId];
         }
-        const newRec = {
-          id: 'rec_' + Date.now(),
-          title,
-          body,
-          image: images[0],
-          images,
-          mediaType: images.length > 1 ? 'collage' : 'photo',
-          duration: '',
-          catIds,
-          date: formatToday(),
-          milestone: '',
-          tags: ['猫系测试'],
-          visibility: 'public',
-          authorId: me.id,
-          authorName: prof.nickname,
-          authorAvatar: (prof.nickname || me.avatarText).slice(0, 1),
-          authorColor: '#111111',
-          likes: 1,
-          liked: true,
-          collects: 0,
-          collected: false,
-          comments: [],
-          aiHintBreedId: null
-        };
-        dataState.records.unshift(newRec);
-        saveState();
-        ui.activeTab = 'feed';
-        ui.postSlideIdx = 0;
-        ui.viewStack = [{ name: 'post-detail', params: { recordId: newRec.id } }];
-        render();
-        showToast('已发布到猫记');
+        ui.meet=null;
+        editRecord({images,cats:catIds,publish:true});
+        Object.assign(ui.compose,{title,body,tags:['猫系测试'],test:true});
+        changed();
         break;
       }
 
@@ -3948,8 +3915,7 @@
         render();
         break;
       case 'mobile-reset-demo':
-        album.reset(); localStorage.removeItem(STORAGE_KEY);
-        dataState = createInitialState();
+        album.reset(); resetDemo();
         ui.presetIdx = 0;
         ui.albumCatId = 'all';
         ui.albumView = 'photos';
@@ -4025,7 +3991,11 @@
         }
       }
       if (!page.isConnected) return;
-      if (input.id === 'mintFileInput') openMint(images, null);
+      if (input.id === 'mintFileInput') {
+        const ctx=ui.mintContext;
+        openMint(images,null,null,{type:ctx?.ownership});
+        if(ctx){ui.mintContext.name=ctx.name;render();}
+      }
       else pickedPhotos(images);
       if (files.length > 4) showToast('最多添加 4 张照片');
     } catch (_) {
@@ -4099,8 +4069,7 @@
     render();
   });
   document.getElementById('btnResetDemo').addEventListener('click', () => {
-    album.reset(); localStorage.removeItem(STORAGE_KEY);
-    dataState = createInitialState();
+    album.reset(); resetDemo();
     ui.presetIdx = 0;
     ui.albumCatId = 'all';
     ui.albumView = 'photos';
@@ -4117,13 +4086,13 @@
     const view = ui.viewStack.at(-1)?.params;
     if (view?.screen === 'requests' || view?.screen === 'guest') {
       await PhotoStore.refresh();
-      dataState = CatArchive.migrate(loadState(), window.CAT_DATA.currentUser);
+      dataState = CardStore.migrate(CatArchive.migrate(loadState(), originalUser));
       render();
     } else if(view?.request) {
       const req = JSON.parse(event.newValue || '{}').library?.requests?.find(r=>r.id===view.request);
       if (!req || req.closed) {
         album.clear();ui.modal=null;ui.viewStack.pop();
-        dataState = CatArchive.migrate(loadState(), window.CAT_DATA.currentUser);
+        dataState = CardStore.migrate(CatArchive.migrate(loadState(), originalUser));
         render();showToast('收集已关闭');
       }
     }
@@ -4131,6 +4100,7 @@
   window.addEventListener('hashchange', () => {
     if (location.hash.startsWith('#collect/') || document.body.classList.contains('al-standalone')) location.reload();
   });
-  if (!album.standalone()) { encounter.start(); render(); }
+  if (!album.standalone()) { encounter.start(); render(); connections.start(); }
+  window.addEventListener('hashchange',connections.start);
   if (!storeReady) showToast('本机照片库不可用');
 })();
