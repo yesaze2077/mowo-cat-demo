@@ -182,7 +182,7 @@
   // ===== UI 运行状态 =====
   const ui = {
     mode: 'interactive', // 'interactive' | 'board'
-    activeTab: 'camera', // 默认正中首屏：拍猫！5 个 2 字菜单：feed(猫记) | album(相册) | camera(拍猫) | dex(图鉴) | profile(我的)
+    activeTab: 'camera', // 默认正中首屏：记录。5 个 2 字菜单：feed(猫记) | album(相册) | camera(记录) | dex(图鉴) | profile(我的)
     viewStack: [],
     presetIdx: 0,
 
@@ -191,9 +191,9 @@
     live: false,
     facing: 'environment',
     shootCat: null,
-    keepShooting: false,
+    captureMode: '拍照',
+    frameIndex: 0,
     capturedNow: false,
-    lastShot: null,
     directCard: null,
     focusRecord: null,
     importing: false,
@@ -238,7 +238,7 @@
     modal: null
   };
 
-  // 5 个 2 字菜单图标：猫记 · 相册 · 拍猫 · 图鉴 · 我的
+  // 5 个 2 字菜单图标：猫记 · 相册 · 记录 · 图鉴 · 我的
   const TAB_ICONS = {
     feed: '<svg viewBox="0 0 24 24"><path d="M5 4.5h14v15H5z"/><path d="M8.5 9h7M8.5 13h7M8.5 16.5h4"/></svg>',
     album: '<svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.8"/><circle cx="8.8" cy="9.8" r="1.4"/><path d="M20.5 15.5l-4.5-4.5-6.5 6.5"/></svg>',
@@ -745,8 +745,7 @@
     stopLiveCamera();
     ui.live = false;
     ui.shootCat = null;
-    ui.keepShooting = false;
-    ui.lastShot = null;
+    ui.captureMode = '拍照';
     ui.capturedNow = false;
     ui.directCard = null;
     ui.activeTab = tab;
@@ -794,7 +793,7 @@
     else if (ui.live && document.getElementById('dailyVideo')) render();
   });
 
-  function editRecord({ images = [], cats = [], captured = false, record = null, draft = null, publish = false, health = false, kind = '就医' } = {}) {
+  function editRecord({ images = [], frames = null, cats = [], captured = false, record = null, draft = null, publish = false, health = false, kind = '就医' } = {}) {
     if ((record && !mine(record)) || (draft?.recordId && !record)) return;
     const src = draft || record;
     const locked = health || medical(record) || !!draft?.locked;
@@ -808,9 +807,11 @@
       recordId: record?.id || null,
       test:src?.test||record?.origin==='test',
       user: trial?.user || window.CAT_DATA.currentUser.id,
-      zone: captured && !ui.live && !trial?.past ? trial?.zone : '',
+      zone: draft?.zone || frames?.[0]?.zone || '',
       demo: !!trial,
       images: (src?.images || images).slice(0, 4),
+      frames: draft?.frames || frames?.map(({id,cat}) => ({id,cat})),
+      initialCats: draft?.initialCats || (frames ? [...chosen] : undefined),
       index: draft?.index || 0,
       mediaType: src?.mediaType || 'photo',
       title: src?.title || '',
@@ -821,9 +822,9 @@
       healthType: src?.healthType || kind,
       weightKg: src?.weightKg ?? '',
       locked,
-      date: src?.date ?? (trial?.past && captured ? new Date(Date.parse(formatToday()) - 7*86400000).toISOString().slice(0,10) : formatToday()),
+      date: src?.date ?? frames?.[0]?.date ?? (trial?.past && captured ? new Date(Date.parse(formatToday()) - 7*86400000).toISOString().slice(0,10) : formatToday()),
       publish: !isHealth && (publish || !!draft?.publish || (!draft && publicRecord(record))),
-      dirty: !src && images.length > 0
+      dirty: !frames && !src && images.length > 0
     };
     ui.continueLive = ui.live;
     ui.modal = null;
@@ -893,11 +894,15 @@
       }
     }
     clearTimeout(draftTimer);
-    const { records, drafts } = dataState;
+    const { records, drafts, roll } = dataState;
+    if (c.frames) {
+      if (!health) CatCapture.assignPhotos(rec, c.frames, c.initialCats, PhotoStore.id);
+      dataState.roll = CatCapture.remaining(roll || [], c.frames);
+    }
     dataState.records = [rec, ...records.filter(r => r.id !== rec.id)];
     dataState.drafts = (drafts || []).filter(d => d.id !== c.id);
     if (!saveState()) {
-      Object.assign(dataState, { records, drafts });
+      Object.assign(dataState, { records, drafts, roll });
       c.dirty = true;
       return showToast('保存失败，请检查本地空间后重试');
     }
@@ -909,20 +914,9 @@
       showToast('已保存');
       return;
     }
-    // 连续拍摄只在本次取景内有效，每次快门仍要由用户确认保存。
-    if (!publish && !health && !c.publish && !old && ui.capturedNow && ui.keepShooting) {
-      ui.viewStack = [];
-      ui.lastShot = rec.id;
-      ui.live = ui.continueLive;
-      if (ui.shootCat && !(c.catIds.length === 1 && c.catIds[0] === ui.shootCat)) ui.shootCat = null;
-      if (!ui.live && !ui.shootCat) ui.presetIdx = (ui.presetIdx + 1) % window.CAT_DATA.cameraPresets.length;
-      render();
-      return;
-    }
     if (!old && !health && encounter.done(rec)) return;
     if (!publish) return showSaved(rec);
-    ui.keepShooting = false;
-    ui.lastShot = null;
+    ui.captureMode = '拍照';
     ui.feedChannel = 'discover';
     ui.feedQuery = '';
     ui.searchOpen = false;
@@ -933,13 +927,15 @@
     showToast('已公开发布');
   }
 
-  function pickedPhotos(images, captured = false) {
+  function pickedPhotos(images) {
     if (topView() === 'extra-camera') ui.viewStack.pop();
     if (topView() === 'compose') {
       const c = ui.compose;
       const capacity = 4 - c.images.length;
       c.index = c.images.length;
-      c.images.push(...images.slice(0, capacity));
+      const additions = images.slice(0, capacity);
+      c.images.push(...additions);
+      c.frames?.push(...additions.map(() => null));
       ui.continueLive = ui.live;
       ui.live = false;
       changed();
@@ -949,9 +945,6 @@
       ui.directCard = null;
       ui.live = false;
       openMint(images.slice(0, 4), null, breedId);
-    } else {
-      editRecord({ images, captured, cats: ui.shootCat ? [ui.shootCat] : [] });
-      if (images.length > 4) showToast('最多添加 4 张照片');
     }
   }
 
@@ -1044,7 +1037,7 @@
     return `<span class="wx-capsule ${dark ? 'dark' : ''}"><span>•••</span><span class="wx-capsule-div"></span><span>◎</span></span>`;
   }
 
-  // ===== 5 个 2 字底栏：猫记 · 相册 · 拍猫(居中) · 图鉴 · 我的 =====
+  // ===== 5 个 2 字底栏：猫记 · 相册 · 记录(居中) · 图鉴 · 我的 =====
   function renderMinTabbar(activeTab, darkOverlay = false) {
     return `
       <nav class="min-tabbar ${darkOverlay ? 'overlay-dark' : ''}" aria-label="底部导航">
@@ -1054,9 +1047,9 @@
         <button class="mt-item ${activeTab === 'album' ? 'active' : ''}" data-tab="album" type="button">
           ${TAB_ICONS.album}<span>相册</span>
         </button>
-        <button class="mt-item center-slot ${activeTab === 'camera' ? 'active' : ''}" data-tab="camera" type="button">
-          <span class="center-cam-pill">${TAB_ICONS.camera}</span>
-          <span>拍猫</span>
+        <button class="mt-item center-slot ${activeTab === 'camera' ? 'active' : ''}" data-tab="camera" aria-label="记录" type="button">
+          <span class="center-cam-pill">${ico('capture',22)}${activeTab !== 'camera' && !visiting() && capture.roll().length ? `<b>${capture.roll().length}</b>` : ''}</span>
+          <span>记录</span>
         </button>
         <button class="mt-item ${activeTab === 'dex' ? 'active' : ''}" data-tab="dex" type="button">
           ${TAB_ICONS.dex}<span>图鉴</span>
@@ -1068,8 +1061,10 @@
     `;
   }
 
-  // ===== 步骤 1（正中默认首屏）：拍猫 —— 只做一件事：定格或选好画面 =====
+  // ===== 步骤 1（正中默认首屏）：记录 —— 只做一件事：定格或选好画面 =====
   const paths = {
+    scan: 'M3 8V4h5m8 0h5v4m0 8v4h-5m-8 0H3v-4M3 12h18',
+    capture: 'M3 9h2l3-4h5M17 5h5m-2.5-2.5v5M21 11v7a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
     cloud: 'M7 19h11a4.5 4.5 0 0 0 .5-9A7 7 0 0 0 5 9a5 5 0 0 0 2 10z',
     tiles: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
     download: 'M12 3v12M7 10l5 5 5-5M4 16v4h16v-4',
@@ -1108,7 +1103,11 @@
     openMint, profiles: AUTHOR_PROFILES, encounter:()=>encounter});
   const encounter = CatEncounter.create({ui, state:()=>dataState, album, getCat, getRecord, ico,
     escapeHtml, formatToday, render, changed, showToast, openMint, switchTab,
-    publicRecord, medical, visiting, editRecord, changeUser, pushView, getBreed, connections:()=>connections});
+    publicRecord, medical, visiting, editRecord, changeUser, pushView, getBreed, connections:()=>connections,
+    linkFrame:(id,cat)=>capture.link(id,cat)});
+  const capture = CatCapture.create({ui, state:()=>dataState, album, encounter, getCat, ico, escapeHtml,
+    render, renderCapsule, formatToday, showToast, pushView, popView, switchTab, editRecord, photoCanvas,
+    saveSelection: saveState});
   const connections=CatConnections.create({ui,state:()=>dataState, album, getCat,getRecord, ico,
     escapeHtml,formatToday,render,showToast,openMint,switchTab,publicRecord,medical,visiting,editRecord,
     changeUser,pushView,popView,renderCapsule,encounter,getBreed,loadImgForCanvas,drawCoverImg});
@@ -1124,6 +1123,7 @@
     const extra = !forBoard && topView() === 'extra-camera';
     const live = !forBoard && ui.live;
     const cat = !extra && getCat(ui.shootCat);
+    const main = !extra && !ui.directCard && !forBoard;
     const sample = !extra && !forBoard && ui.meet && (!cat || cat.breedId==='calico' && cat.cover!=='./assets/encounter-3.jpg') ? encounter.sample()
       : cat?.cover && !ui.directCard ? cat.cover : getCurrentPreset().image;
     const thumb = dataState.records.find(r => (ui.meet ? r.authorId===ui.meet.user : mine(r)) && r.image && !medical(r))?.image;
@@ -1138,23 +1138,23 @@
             <div class="wx-top-row">
               <div class="cam-top-left-group">
                 ${extra || ui.directCard || cat ? `<button class="cam-glass-pill" data-action="leave-camera">${ico('back', 16)}${extra ? '继续拍摄' : cat ? escapeHtml(cat.name) : '建猫卡'}</button>`
-                  : `<button class="cam-glass-pill" data-action="open-cat-test" data-mode="breed">${ACTIVITY_FACE_SVG}测猫相</button>`}
+                  : capture.modes()}
                 <button class="cam-glass-pill" data-action="open-real-camera">${ico('camera', 16)}${live ? '关闭镜头' : '开启镜头'}</button>
               </div>
               ${renderCapsule(true)}
             </div>
+            ${main && !cat ? `<button class="cam-glass-pill cap-test" data-action="open-cat-test" data-mode="breed">${ACTIVITY_FACE_SVG}测猫相</button>` : ''}
           </div>
           <div>
-            <div class="cam-bottom-dock">
+            <div class="cam-bottom-dock ${main ? 'cap-dock' : ''}">
               <div class="cam-quick-row">
-                ${!extra && !forBoard && !cat && !ui.directCard && !live && !ui.lastShot ? encounter.launcher() : ''}
-                ${!extra && !forBoard && ui.lastShot ? `<button class="cam-glass-pill last-shot" data-action="view-last-shot">${LOCK_SVG}已私密保存 ${ico('right', 15)}</button>` : ''}
-                <button class="cam-glass-pill call" data-action="play-cat-call">${ico('call', 17)}呼猫声</button>
+                ${main ? capture.quick() : `<button class="cam-glass-pill call" data-action="play-cat-call">${ico('call',17)}呼猫声</button>`}
               </div>
               <div class="cam-shutter-grid">
-                <button class="cam-album-thumb" data-action="pick-local-photo" aria-label="从相册选图">
-                  ${thumb ? `<img src="${escapeHtml(thumb)}" alt="" />` : ico('album')}
-                </button>
+                <div class="cap-recent">${main ? capture.recent(thumb) :
+                  `<button class="cam-album-thumb" data-action="pick-local-photo" aria-label="从相册选图">
+                    ${thumb ? `<img src="${escapeHtml(thumb)}" alt="" />` : ico('album')}
+                  </button>`}</div>
                 <button class="cam-shutter-ring" data-action="shutter-snap" aria-label="拍照"><span></span></button>
                 <button class="cam-switch-btn" data-action="flip-camera" aria-label="翻转镜头">${ico('flip', 23)}</button>
               </div>
@@ -1289,9 +1289,6 @@
             </label>`}
           </div>
         </div>
-        ${!health && !pub && ui.capturedNow && !opts.forBoard && !c.demo ? `<div class="shoot-again-row">
-          <button type="button" role="switch" aria-checked="${ui.keepShooting}" data-action="keep-shooting">保存后继续拍<span></span></button>
-        </div>` : ''}
         <div class="compose-footer">
           ${!health ? `<button class="record-secondary" data-action="${pub ? 'save-private' : 'begin-publish'}">${pub ? '私密保存' : '发猫记'}</button>` : ''}
           <button class="publish-btn-main" data-action="${pub ? 'submit-record' : 'save-private'}">
@@ -2162,6 +2159,7 @@
       if (mem) html += renderTimeMachinePlayer(mem, ui.activeMemorySlide);
     }
 
+    if (ui.modal?.type?.startsWith('cap-')) return capture.sheet();
     if(ui.modal?.type==='v19')return connections.sheet(ui.modal.payload);
     if (ui.modal?.type==='encounter') return encounter.sheet(ui.modal.payload);
     if (ui.mintContext) return renderMintOverlay(ui.mintContext);
@@ -2768,6 +2766,7 @@
     if (topView() === 'extra-camera') return renderCameraFullScreen();
     if (ui.viewStack.length > 0) {
       const top = ui.viewStack[ui.viewStack.length - 1];
+      if (['capture','shortlist'].includes(top.name)) return capture.screen() + renderGlobalOverlays();
       if(top.name==='v19')return connections.screen(top.params)+renderGlobalOverlays();
       if (top.name === 'library') return album.screen(top.params) + renderGlobalOverlays();
       if (top.name === 'compose') return renderComposeScreen();
@@ -2803,8 +2802,8 @@
       ai: buildAiForPhoto(false, 'orange')
     };
     const screens = [
-      { label: '1. 拍猫', html: renderCameraFullScreen(true) },
-      { label: '2. 记录', html: renderComposeScreen({ forBoard: true, mockCompose }) },
+      { label: '1. 记录 · 取景', html: renderCameraFullScreen(true) },
+      { label: '2. 记录 · 编辑', html: renderComposeScreen({ forBoard: true, mockCompose }) },
       { label: '3. 猫记', html: renderFeedScreen(true) },
       { label: '4. 相册', html: (() => { ui.albumCatId = 'all'; ui.albumView = 'photos'; return renderAlbumScreen(true, false); })() },
       { label: '5. 图鉴 · 猫卡', html: (() => { ui.dexSubTab = 'cards'; ui.cardFilter = 'all'; return renderDexScreen(true); })() },
@@ -2861,6 +2860,7 @@
     const previous = root.querySelector('[data-scroll-key]');
     const pageY = previous?.scrollTop;
     root.innerHTML = renderActivePhone();
+    capture.bind(root);
     album.bind(root);
     encounter.bind(root);
     connections.bind(root);
@@ -3015,6 +3015,9 @@
       return;
     }
 
+    if (capture.busy() && !['shutter-snap','play-cat-call'].includes(target.dataset.action)) {
+      return showToast('照片处理中');
+    }
     if (target.dataset.jump) {
       const j = target.dataset.jump;
       saveDraft();
@@ -3042,6 +3045,7 @@
     }
 
     if (target.dataset.tab) {
+      if (target.dataset.tab === 'camera' && ui.activeTab === 'camera' && !topView()) return capture.action('menu');
       const cat = ui.activeTab === 'album' && target.dataset.tab === 'camera' && getCat(ui.albumCatId);
       if (target.dataset.tab === 'album') ui.albumView='photos';
       switchTab(target.dataset.tab);
@@ -3050,6 +3054,7 @@
     }
 
     const action = target.dataset.action;
+    if (action?.startsWith('cap-')) return capture.action(action.slice(4),target,e);
     if(action?.startsWith('v19-'))return connections.action(action.slice(4),target.dataset.v);
     if (action?.startsWith('en-')) return encounter.action(action.slice(3), target.dataset.v);
     if (action?.startsWith('al-')) {
@@ -3073,7 +3078,7 @@
         if (topView() === 'compose') {
           const c = ui.compose;
           if (ui.importing) break;
-          if (c.publish && !c.recordId) {
+          if (c.publish && !c.recordId && !c.frames) {
             c.publish = false;
             changed();
             break;
@@ -3128,8 +3133,12 @@
         if (ui.importing) break;
         const video = document.getElementById('dailyVideo');
         if (ui.live && !video?.videoWidth) return showToast('镜头开启中');
-        const image = ui.live ? photoData(video, video.videoWidth, video.videoHeight, ui.facing === 'user') : document.querySelector('#appRoot .cam-bg-img.sample').getAttribute('src');
-        pickedPhotos([image], true);
+        const sample = document.querySelector('#appRoot .cam-bg-img.sample')?.getAttribute('src');
+        if (!ui.directCard && topView() !== 'extra-camera') {
+          capture.snap(sample, ui.live ? video : null);
+        } else {
+          pickedPhotos([ui.live ? photoData(video, video.videoWidth, video.videoHeight, ui.facing === 'user') : sample]);
+        }
         break;
       }
       case 'view-photo':
@@ -3143,6 +3152,10 @@
       case 'compose-del-img': {
         const c = ui.compose;
         c.images.splice(c.index, 1);
+        const removed = c.frames?.splice(c.index, 1)[0];
+        if (removed?.cat && !c.frames.some(f => f?.cat === removed.cat)) {
+          c.catIds = c.catIds.filter(id => id !== removed.cat);
+        }
         c.index = Math.max(0, Math.min(c.index, c.images.length - 1));
         changed();
         break;
@@ -3150,6 +3163,7 @@
       case 'move-photo': {
         const c = ui.compose;
         c.images.unshift(...c.images.splice(c.index, 1));
+        if (c.frames) c.frames.unshift(...c.frames.splice(c.index, 1));
         c.index = 0;
         changed();
         break;
@@ -3212,15 +3226,6 @@
           changed();
         }
         break;
-      case 'keep-shooting':
-        ui.keepShooting = !ui.keepShooting;
-        target.setAttribute('aria-checked', String(ui.keepShooting));
-        break;
-      case 'view-last-shot': {
-        const rec = getRecord(ui.lastShot);
-        if (mine(rec) && !medical(rec)) showSaved(rec, false);
-        break;
-      }
       case 'save-private':
       case 'submit-record':
         submitRecord(action === 'submit-record');
@@ -3956,7 +3961,7 @@
   });
 
   // 原型只保留重编码后的照片，去除原始文件中的位置等附加信息。
-  function photoData(source, width, height, mirror = false) {
+  function photoCanvas(source, width, height, mirror = false) {
     const canvas = document.createElement('canvas');
     const scale = Math.min(1, 1280 / Math.max(width, height));
     canvas.width = Math.max(1, Math.round(width * scale));
@@ -3967,7 +3972,10 @@
       ctx.scale(-1, 1);
     }
     ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL('image/jpeg', 0.84);
+    return canvas;
+  }
+  function photoData(source, width, height, mirror = false) {
+    return photoCanvas(source, width, height, mirror).toDataURL('image/jpeg', 0.84);
   }
 
   async function importPhotos(e) {
@@ -3978,6 +3986,10 @@
     const page = document.getElementById('appRoot').firstElementChild;
     ui.importing = true;
     try {
+      if (input.id === 'realFileInput' && ui.activeTab === 'camera' && !topView() && !ui.directCard) {
+        await capture.importFiles(files);
+        return;
+      }
       const images = [];
       for (const file of files.slice(0, 4)) {
         const img = new Image();

@@ -400,12 +400,25 @@ const CatEncounter = (() => {
       } else modal('saved', { r: rec, mode: 'record', src: rec.image, user: rec.authorId });
       return true;
     }
+    function scan(frame) {
+      const ids = ranked(frame.src, user(), frame.zone).map(cat => cat.id);
+      modal(ids.length ? 'compare' : 'search', {
+        mode: 'capture', src: frame.src, user: user(), keys: [frame.id], ids, id: ids[0]
+      });
+    }
     function link(m) {
       if (!CardStore.local(state(), m.id)) return;
+      if (m.mode === 'capture') return api.linkFrame(m.keys[0], m.id);
       if (m.mode === 'compose') {
         const c = ui.compose;
         if (!c || medical(c)) return;
-        c.catIds = [...new Set([...(c.demo ? [] : c.catIds), m.id])];
+        if (c.frames?.[c.index]) {
+          const previous = c.frames[c.index].cat;
+          c.frames[c.index].cat = m.id;
+          if (!c.initialCats.includes(m.id)) c.initialCats.push(m.id);
+          if (previous && !c.frames.some(f => f?.cat === previous)) c.catIds = c.catIds.filter(id => id !== previous);
+        }
+        c.catIds = [...new Set([...(c.demo && !c.frames ? [] : c.catIds), m.id])];
         c.defer = false;
         ui.modal = null;
         changed();
@@ -446,8 +459,7 @@ const CatEncounter = (() => {
           if (!api.changeUser(user)) return;
           ui.meet = { user, shot, zone, past };
           ui.shootCat = null;
-          ui.lastShot = null;
-          ui.keepShooting = false;
+          ui.captureMode = '拍照';
           return close();
         }
         case 'exit':
@@ -539,7 +551,7 @@ const CatEncounter = (() => {
           }
           m.ids = m.ids.filter((id) => id !== m.id);
           if (!m.ids.length) {
-            if (m.mode === 'record')
+            if (m.mode === 'record' || m.mode === 'capture')
               return modal('search', { user: m.user, mode: m.mode, src: m.src, r: m.r, keys: m.keys });
             return close();
           }
@@ -608,6 +620,7 @@ const CatEncounter = (() => {
       done,
       start,
       launcher,
+      scan,
       sample,
       action,
       sheet,

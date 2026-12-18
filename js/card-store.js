@@ -8,6 +8,7 @@ const CardStore = (() => {
     'privacy',
     'familyMembers',
     'drafts',
+    'roll',
     'testHistory',
     'library',
     'exchangeLogs',

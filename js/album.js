@@ -1258,7 +1258,7 @@ const CatAlbum = (() => {
       standalone,
       clear,
       removeItems,
-      photos, actor, save, choose, openStories,
+      photos, actor, record, save, choose, openStories,
       reset() {
         pause();
         clear();
